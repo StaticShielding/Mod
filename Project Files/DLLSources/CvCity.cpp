@@ -8975,6 +8975,11 @@ void CvCity::addPopulationUnit(CvUnit* pUnit, ProfessionTypes eProfession)
 	setYieldRateDirty();
 	pTransferUnit->setProfession(eProfession);
 
+	if (pTransferUnit->getSlaveWorkerProductionBonus() != 0)
+	{
+		updateSlaveWorkerProductionBonus();
+	}
+
 	pTransferUnit->setColonistLocked(false);
 
 	updatePopulation(iOldPopulation);
@@ -9010,9 +9015,15 @@ bool CvCity::removePopulationUnit(AssertCallerData assertData, CvUnit* pUnit, bo
 	int iOldPopulation = getPopulation();
 
 	FAssertWithCaller(assertData, pUnit->getOwnerINLINE() == getOwnerINLINE());
+	const bool bUpdateSlaveWorkerProductionBonus = pUnit->getSlaveWorkerProductionBonus() != 0;
 	m_aPopulationUnits.erase(std::remove(m_aPopulationUnits.begin(), m_aPopulationUnits.end(), pUnit));
 	area()->changePower(getOwnerINLINE(), -pUnit->getPower());
 	setYieldRateDirty();
+
+	if (bUpdateSlaveWorkerProductionBonus)
+	{
+		updateSlaveWorkerProductionBonus();
+	}
 
 	updatePopulation(iOldPopulation);
 
@@ -13842,26 +13853,7 @@ int CvCity::getSlaveWorkerProductionBonus() const
 		return 0;
 	}
 
-	int iSlaveWorkerProductionBonus = 0;
-	int iMaxSlaveWorkerProductionBonusPerCity = GC.getMAX_SLAVE_WORKER_PRODUCTION_BONUS_PER_CITY();
-
-	CLLNode<IDInfo>* pUnitNode = plot()->headUnitNode();
-	while (pUnitNode)
-	{
-		CvUnit* pLoopUnit = plot()->getUnitNodeLoop(pUnitNode);
-
-		if (pLoopUnit != NULL && pLoopUnit->getOwnerINLINE() == getOwnerINLINE())
-		{
-			iSlaveWorkerProductionBonus += pLoopUnit->getSlaveWorkerProductionBonus();
-		}
-	}
-
-	if (iSlaveWorkerProductionBonus > iMaxSlaveWorkerProductionBonusPerCity)
-	{
-		iSlaveWorkerProductionBonus = iMaxSlaveWorkerProductionBonusPerCity;
-	}
-
-	return iSlaveWorkerProductionBonus;
+	return m_iSlaveWorkerProductionBonus;
 }
 //WTP, ray, Slave Hunter and Slave Master - END
 
@@ -13877,15 +13869,29 @@ void CvCity::updateSlaveWorkerProductionBonus(int iBonus)
 	int iSlaveWorkerProductionBonus = iBonus;
 	int iMaxSlaveWorkerProductionBonusPerCity = GC.getMAX_SLAVE_WORKER_PRODUCTION_BONUS_PER_CITY();
 
-	//std::vector<CvUnit*> aUnits;
-	CLLNode<IDInfo>* pUnitNode = plot()->headUnitNode();
-	while (pUnitNode)
+	for (uint i = 0; i < m_aPopulationUnits.size(); ++i)
 	{
-		CvUnit* pLoopUnit = plot()->getUnitNodeLoop(pUnitNode);
+		CvUnit* pLoopUnit = m_aPopulationUnits[i];
 
 		if (pLoopUnit != NULL && pLoopUnit->getOwnerINLINE() == getOwnerINLINE())
 		{
 			iSlaveWorkerProductionBonus += pLoopUnit->getSlaveWorkerProductionBonus();
+		}
+	}
+
+	CvPlot* pCityPlot = plot();
+	if (pCityPlot != NULL)
+	{
+		CLLNode<IDInfo>* pUnitNode = pCityPlot->headUnitNode();
+		while (pUnitNode)
+		{
+			CvUnit* pLoopUnit = ::getUnit(pUnitNode->m_data);
+			pUnitNode = pCityPlot->nextUnitNode(pUnitNode);
+
+			if (pLoopUnit != NULL && !pLoopUnit->isTempUnit() && pLoopUnit->plot() == pCityPlot && pLoopUnit->getOwnerINLINE() == getOwnerINLINE())
+			{
+				iSlaveWorkerProductionBonus += pLoopUnit->getSlaveWorkerProductionBonus();
+			}
 		}
 	}
 

@@ -11101,7 +11101,7 @@ void CvUnit::jumpTo(Coordinates toCoord, bool bGroup, bool bUpdate, bool bShow, 
 			// Update city caches if required when entering a city
 			if (iSlaveWorkerProductionBonus != 0)
 			{
-				pNewCity->updateSlaveWorkerProductionBonus(iSlaveWorkerProductionBonus);
+				pNewCity->updateSlaveWorkerProductionBonus();
 			}
 		}
 
