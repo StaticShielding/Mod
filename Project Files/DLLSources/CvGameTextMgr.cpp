@@ -9065,7 +9065,6 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 		szBuffer.append(SEPARATOR);
 		szBuffer.append(NEWLINE);
 
-		city.updateCityHappiness();
 		int iTotalCityHappiness = city.getCityHappiness();
 		szBuffer.append(gDLL->getText("TXT_KEY_TOTAL_CITY_HAPPINESS", info.getTextKeyWide(), iTotalCityHappiness, info.getChar()));
 	}
@@ -9121,7 +9120,6 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 		szBuffer.append(SEPARATOR);
 		szBuffer.append(NEWLINE);
 
-		city.updateCityUnHappiness();
 		int iTotalCityUnHappiness = city.getCityUnHappiness();
 		szBuffer.append(gDLL->getText("TXT_KEY_TOTAL_CITY_UNHAPPINESS", info.getTextKeyWide(), iTotalCityUnHappiness, info.getChar()));
 	}
@@ -9148,7 +9146,6 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 		szBuffer.append(SEPARATOR);
 		szBuffer.append(NEWLINE);
 
-		city.updateCityLaw();
 		int iTotalCityLaw = city.getCityLaw();
 		szBuffer.append(gDLL->getText("TXT_KEY_TOTAL_CITY_LAW", info.getTextKeyWide(), iTotalCityLaw, info.getChar()));
 	}
@@ -9185,7 +9182,6 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 		szBuffer.append(SEPARATOR);
 		szBuffer.append(NEWLINE);
 
-		city.updateCityCrime();
 		int iTotalCityCrime = city.getCityCrime();
 		szBuffer.append(gDLL->getText("TXT_KEY_TOTAL_CITY_CRIME", info.getTextKeyWide(), iTotalCityCrime, info.getChar()));
 	}

@@ -25709,10 +25709,11 @@ CvUnit* CvPlayer::getOrCreateTempUnit(UnitTypes eUnit, int iX, int iY)
 	else
 	{
 		// TODO: Deal with profession type!
-		m_pTempUnit = initUnit(eUnit, NO_PROFESSION, Coordinates(iX, iY), NO_UNITAI, NO_DIRECTION, 0, UNIT_BIRTHMARK_TEMP_UNIT);
+		m_pTempUnit = initUnit(eUnit, NO_PROFESSION, Coordinates::invalidCoord(), NO_UNITAI, NO_DIRECTION, 0, UNIT_BIRTHMARK_TEMP_UNIT);
 		// TODO: assert that we did not change any statistics / counters like below!
 		//((CvPlayerAI*)this)->AI_changeNumAIUnits(m_pTempUnit->AI_getUnitAIType(), -1);	//	This one doesn't count
 		removeGroupCycle(m_pTempUnit->getGroup()->getID());
+		m_pTempUnit->setXY(iX, iY, true, false);
 	}
 
 	//	Set an arbitrary automation type - just need it to be flagged as automated	
@@ -25724,7 +25725,10 @@ CvUnit* CvPlayer::getOrCreateTempUnit(UnitTypes eUnit, int iX, int iY)
 void CvPlayer::releaseTempUnit()
 {
 	//GC.getGame().logOOSSpecial(10, m_pTempUnit->getID(), INVALID_PLOT_COORD, INVALID_PLOT_COORD);
-	m_pTempUnit->setXY(INVALID_PLOT_COORD, INVALID_PLOT_COORD, true, false);
+	if (m_pTempUnit != NULL)
+	{
+		m_pTempUnit->setXY(INVALID_PLOT_COORD, INVALID_PLOT_COORD, true, false);
+	}
 }
 
 /*

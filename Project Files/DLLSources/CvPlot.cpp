@@ -8876,10 +8876,23 @@ CLLNode<IDInfo>* CvPlot::tailUnitNode() const
 
 CvUnit* CvPlot::getUnitNodeLoop(CLLNode<IDInfo>*& pUnitNode) const
 {
-	CvUnit *pUnit = ::getUnit(pUnitNode->m_data);
-	FAssertMsg(pUnit != NULL, "Plot has a NULL unit");
-	pUnitNode = nextUnitNode(pUnitNode);
-	return pUnit;
+	while (pUnitNode != NULL)
+	{
+		CLLNode<IDInfo>* pCurrentNode = pUnitNode;
+		CvUnit* pUnit = ::getUnit(pCurrentNode->m_data);
+		pUnitNode = nextUnitNode(pCurrentNode);
+
+		if (pUnit != NULL && !pUnit->isTempUnit() && pUnit->at(getX_INLINE(), getY_INLINE()))
+		{
+			return pUnit;
+		}
+
+		// Plot unit lists are authoritative for map occupancy. Remove stale entries
+		// instead of leaving ghosts that make getNumUnits() and later iteration lie.
+		const_cast<CvPlot*>(this)->m_units.deleteNode(pCurrentNode);
+	}
+
+	return NULL;
 }
 
 CvString CvPlot::getScriptData() const

@@ -523,6 +523,12 @@ void CvCity::doTurn()
 	{
 		if (!isNative())
 		{
+			updateCityLaw();
+			updateCityHappiness();
+			updateCityUnHappiness();
+			updateCityCrime();
+			updateCityHappiness();
+			updateCityUnHappiness();
 			updateSlaveWorkerProductionBonus(); // WTP, ray, since it is cached / recalculated it needs to be recalculated here
 		}
 		doYields();
@@ -555,6 +561,10 @@ void CvCity::doTurn()
 			doLbD(); // TAC - LBD - Ray - START
 			doCityHealth(); // R&R, ray, Health
 			// WTP, ray, Happiness - START
+			updateCityLaw();
+			updateCityHappiness();
+			updateCityUnHappiness();
+			updateCityCrime();
 			updateCityHappiness();
 			updateCityUnHappiness();
 			changeCityTimerFestivitiesOrUnrest(-1);
@@ -562,8 +572,6 @@ void CvCity::doTurn()
 			doCityUnHappiness();
 			// WTP, ray, Happiness - END
 			// WTP, ray, Crime and Law - START
-			updateCityLaw();
-			updateCityCrime();
 			doCityLaw();
 			doCityCrime();
 			// WTP, ray, Crime and Law - END
