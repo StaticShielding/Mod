@@ -6237,8 +6237,6 @@ void CvGameTextMgr::setUnitHelp(CvWStringBuffer &szBuffer, UnitTypes eUnit, bool
 			{
 				if (GC.getUnitInfo(eUnit).getYieldChange(eYield) > 0)
 				{
-					// WTP, ray, since it is cached / recalculated it needs to be recalculated here
-					pCity->updateSlaveWorkerProductionBonus();
 					iModifier = iModifier + pCity->getSlaveWorkerProductionBonus();
 				}
 			}
@@ -8710,9 +8708,6 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 				//WTP, ray, Slave Hunter and Slave Master - START
 				int Modifier = 100; 
 				
-				// WTP, ray, since it is cached / recalculated it needs to be recalculated here
-				city.updateSlaveWorkerProductionBonus();
-
 				int iSlaveWorkerProductionBonus = city.getSlaveWorkerProductionBonus(); 
 				if (NULL != pUnit && pUnit->getUnitInfo().LbD_canEscape() && iSlaveWorkerProductionBonus > 0)
 				{
@@ -8867,7 +8862,7 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 	// unproduced is lost production due to lack of input yields
 	iModifiedProduction -= iUnproduced;
 
-	if (iBaseProduction != 0)
+	if (iModifiedProduction != 0)
 	{
 		int iModifier = setCityYieldModifierString(szBuffer, eYieldType, city);
 		if (iModifier != 100)
@@ -9344,7 +9339,7 @@ int CvGameTextMgr::setCityYieldModifierString(CvWStringBuffer& szBuffer, YieldTy
 
 	// WTP, ray, trying to fix Rebel Rate Modifier on Happiness for Balancing - START
 	// just if condition added
-	if (eYieldType != YIELD_HAPPINESS && eYieldType != YIELD_UNHAPPINESS && eYieldType != YIELD_CRIME)
+	if (eYieldType != YIELD_HAPPINESS && eYieldType != YIELD_UNHAPPINESS && eYieldType != YIELD_LAW && eYieldType != YIELD_CRIME)
 	{
 		int iRebelMod = kCity.getRebelPercent() * GC.getMAX_REBEL_YIELD_MODIFIER() / 100;
 		if (0 != iRebelMod)
@@ -9354,21 +9349,21 @@ int CvGameTextMgr::setCityYieldModifierString(CvWStringBuffer& szBuffer, YieldTy
 			iBaseModifier += iRebelMod;
 		}
 
-		// R&R, ray, Health - START
-		int iHealthMod = kCity.getCityHealth();
-		if (0 != iHealthMod)
-		{
-			szBuffer.append(NEWLINE);
-			szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_YIELD_HEALTH", iHealthMod, info.getChar()));
-			iBaseModifier += iHealthMod;
-		}
-		// R&R, ray, Health - END
-
 		// WTP, ray, Happiness - START
 		// YIELD Modifier Helptext would be here - currently not planned
 
 	}
 	// WTP, ray, trying to fix Rebel Rate Modifier on Happiness for Balancing - END
+
+	// R&R, ray, Health - START
+	int iHealthMod = kCity.getCityHealth();
+	if (0 != iHealthMod)
+	{
+		szBuffer.append(NEWLINE);
+		szBuffer.append(gDLL->getText("TXT_KEY_MISC_HELP_YIELD_HEALTH", iHealthMod, info.getChar()));
+		iBaseModifier += iHealthMod;
+	}
+	// R&R, ray, Health - END
 
 	// WTP, ray, Improvements give Bonus to their City - START
 	if (eYieldType == YIELD_CROSSES)
@@ -9418,9 +9413,9 @@ int CvGameTextMgr::setCityYieldModifierString(CvWStringBuffer& szBuffer, YieldTy
 	}
 	// WTP, ray, Improvements give Bonus to their City - PART 2 - END
 
-	FAssertMsg(iBaseModifier == kCity.getBaseYieldRateModifier(eYieldType), "Yield Modifier in setProductionHelp does not agree with actual value");
+	FAssertMsg(std::max(0, iBaseModifier) == kCity.getBaseYieldRateModifier(eYieldType), "Yield Modifier in setProductionHelp does not agree with actual value");
 
-	return iBaseModifier;
+	return std::max(0, iBaseModifier);
 }
 
 void CvGameTextMgr::parseGreatGeneralHelp(CvWStringBuffer &szBuffer, CvPlayer& kPlayer)

@@ -42,7 +42,7 @@ if (-e $file)
 }
 
 # save the file
-open (my $output_file, "> " . $file) or die "Can't open file " . $file . "\n" . $!;
+open (my $output_file, ">", $file) or die "Can't open file " . $file . "\n" . $!;
 print $output_file $output;
 close $output_file;
 

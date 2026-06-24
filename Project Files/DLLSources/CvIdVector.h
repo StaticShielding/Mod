@@ -61,6 +61,11 @@ T* CvIdVector<T>::addNew()
 {
 	T* pNew = new T();
 
+	while (getById(m_iNextId) != NULL)
+	{
+		++m_iNextId;
+	}
+
 	pNew->setID(m_iNextId);
 	++m_iNextId;
 

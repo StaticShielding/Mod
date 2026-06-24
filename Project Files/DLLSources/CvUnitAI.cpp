@@ -10180,7 +10180,8 @@ bool CvUnitAI::AI_group(UnitAITypes eUnitAI, int iMaxGroup, int iMaxOwnUnitAI, i
 																iValue *= 4 + pLoopGroup->getCargo();
 																iValue /= pLoopGroup->getNumUnits();
 
-																if (iValue < iBestValue)
+																if ((iValue < iBestValue) ||
+																	((iValue == iBestValue) && (pBestUnit == NULL || pLoopUnit->getID() < pBestUnit->getID())))
 																{
 																	iBestValue = iValue;
 																	pBestUnit = pLoopUnit;
@@ -10290,7 +10291,8 @@ bool CvUnitAI::AI_groupMergeRange(UnitAITypes eUnitAI, int iMaxRange, bool bBigg
 											int iValue = 1000 * (iPathTurns + 1);
 											iValue /= pLoopGroup->getNumUnits();
 
-											if (iValue < iBestValue)
+											if ((iValue < iBestValue) ||
+												((iValue == iBestValue) && (pBestUnit == NULL || pLoopUnit->getID() < pBestUnit->getID())))
 											{
 												iBestValue = iValue;
 												pBestUnit = pLoopUnit;

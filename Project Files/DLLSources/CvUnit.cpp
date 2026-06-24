@@ -2923,9 +2923,11 @@ void CvUnit::doCommand(CommandTypes eCommand, int iData1, int iData2)
 		/*** TRIANGLETRADE 10/25/08 by DPII ***/
 		case COMMAND_SAIL_TO_AFRICA:
 			sailToAfrica();
+			break;
 		// R&R, ray, Port Royal
 		case COMMAND_SAIL_TO_PORT_ROYAL:
 			sailToPortRoyal();
+			break;
 
 		case COMMAND_CHOOSE_TRADE_ROUTES:
 			// TAC - Trade Routes Advisor - koma13 - START
@@ -12066,6 +12068,14 @@ void CvUnit::changeSlaveWorkerProductionBonus(int iChange)
 	if (iChange != 0)
 	{
 		m_iSlaveWorkerProductionBonus += iChange;
+
+		CvPlot* pPlot = plot();
+		CvCity* pCity = pPlot == NULL ? NULL : pPlot->getPlotCity();
+		if (pCity != NULL && pCity->getOwnerINLINE() == getOwnerINLINE())
+		{
+			pCity->updateSlaveWorkerProductionBonus();
+			pCity->setYieldRateDirty();
+		}
 
 		setInfoBarDirty(true);
 	}

@@ -3705,7 +3705,9 @@ bool CvSelectionGroup::addUnit(CvUnit* pUnit, bool bMinimalChange)
 		if (pLoopUnit != NULL && (
 			(pUnit->AI_groupFirstVal() > pLoopUnit->AI_groupFirstVal()) ||
 			  ((pUnit->AI_groupFirstVal() == pLoopUnit->AI_groupFirstVal()) &&
-				 (pUnit->AI_groupSecondVal() > pLoopUnit->AI_groupSecondVal()))))
+				 ((pUnit->AI_groupSecondVal() > pLoopUnit->AI_groupSecondVal()) ||
+				  ((pUnit->AI_groupSecondVal() == pLoopUnit->AI_groupSecondVal()) &&
+				   (pUnit->getID() < pLoopUnit->getID()))))))
 		{
 			m_units.insertBefore(pUnit->getIDInfo(), pUnitNode);
 			bAdded = true;

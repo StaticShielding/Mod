@@ -864,12 +864,16 @@ void CvPlayerAI::AI_unitUpdate()
 void CvPlayerAI::AI_groupUpdate()
 {
 	CLLNode<int>* pCurrUnitNode;
+	CLLNode<int>* pInsertNode;
 	CvSelectionGroup* pLoopSelectionGroup;
-	CLinkList<int> tempGroupCycle;
 	CLinkList<int> finalGroupCycle;
-	int iValue;
+	CvUnit* pLoopHeadUnit;
+	CvUnit* pInsertHeadUnit;
+	int iLoopPriority;
+	int iInsertPriority;
+	int iLoopHeadUnitID;
+	int iInsertHeadUnitID;
 
-	tempGroupCycle.clear();
 	finalGroupCycle.clear();
 
 	pCurrUnitNode = headGroupCycleNode();
@@ -879,34 +883,40 @@ void CvPlayerAI::AI_groupUpdate()
 		pLoopSelectionGroup = getSelectionGroup(pCurrUnitNode->m_data);
 		if (pLoopSelectionGroup->getNumUnits() > 1)
 		{
-			tempGroupCycle.insertAtEnd(pCurrUnitNode->m_data);
-		}
-		pCurrUnitNode = nextGroupCycleNode(pCurrUnitNode);
-	}
+			iLoopPriority = AI_movementPriority(pLoopSelectionGroup);
+			pLoopHeadUnit = pLoopSelectionGroup->getHeadUnit();
+			iLoopHeadUnitID = pLoopHeadUnit == NULL ? MAX_INT : pLoopHeadUnit->getID();
 
-	iValue = 0;
+			pInsertNode = finalGroupCycle.head();
 
-	while (tempGroupCycle.getLength() > 0)
-	{
-		pCurrUnitNode = tempGroupCycle.head();
-
-		while (pCurrUnitNode != NULL)
-		{
-			pLoopSelectionGroup = getSelectionGroup(pCurrUnitNode->m_data);
-			FAssertMsg(pLoopSelectionGroup != NULL, "selection group node with NULL selection group");
-
-			if (AI_movementPriority(pLoopSelectionGroup) <= iValue)
+			while (pInsertNode != NULL)
 			{
-				finalGroupCycle.insertAtEnd(pCurrUnitNode->m_data);
-				pCurrUnitNode = tempGroupCycle.deleteNode(pCurrUnitNode);
+				CvSelectionGroup* pInsertGroup = getSelectionGroup(pInsertNode->m_data);
+				FAssertMsg(pInsertGroup != NULL, "selection group node with NULL selection group");
+				iInsertPriority = AI_movementPriority(pInsertGroup);
+				pInsertHeadUnit = pInsertGroup->getHeadUnit();
+				iInsertHeadUnitID = pInsertHeadUnit == NULL ? MAX_INT : pInsertHeadUnit->getID();
+
+				if ((iLoopPriority < iInsertPriority) ||
+					((iLoopPriority == iInsertPriority) && (iLoopHeadUnitID < iInsertHeadUnitID)))
+				{
+					break;
+				}
+
+				pInsertNode = finalGroupCycle.next(pInsertNode);
+			}
+
+			if (pInsertNode != NULL)
+			{
+				finalGroupCycle.insertBefore(pCurrUnitNode->m_data, pInsertNode);
 			}
 			else
 			{
-				pCurrUnitNode = tempGroupCycle.next(pCurrUnitNode);
+				finalGroupCycle.insertAtEnd(pCurrUnitNode->m_data);
 			}
 		}
 
-		iValue++;
+		pCurrUnitNode = nextGroupCycleNode(pCurrUnitNode);
 	}
 
 	pCurrUnitNode = finalGroupCycle.head();

@@ -13829,7 +13829,31 @@ int CvCity::getSlaveRevoltReductionBonus() const
 // increased Production of Slave workers
 int CvCity::getSlaveWorkerProductionBonus() const
 {
-	return m_iSlaveWorkerProductionBonus;
+	if (isNative())
+	{
+		return 0;
+	}
+
+	int iSlaveWorkerProductionBonus = 0;
+	int iMaxSlaveWorkerProductionBonusPerCity = GC.getMAX_SLAVE_WORKER_PRODUCTION_BONUS_PER_CITY();
+
+	CLLNode<IDInfo>* pUnitNode = plot()->headUnitNode();
+	while (pUnitNode)
+	{
+		CvUnit* pLoopUnit = plot()->getUnitNodeLoop(pUnitNode);
+
+		if (pLoopUnit != NULL && pLoopUnit->getOwnerINLINE() == getOwnerINLINE())
+		{
+			iSlaveWorkerProductionBonus += pLoopUnit->getSlaveWorkerProductionBonus();
+		}
+	}
+
+	if (iSlaveWorkerProductionBonus > iMaxSlaveWorkerProductionBonusPerCity)
+	{
+		iSlaveWorkerProductionBonus = iMaxSlaveWorkerProductionBonusPerCity;
+	}
+
+	return iSlaveWorkerProductionBonus;
 }
 //WTP, ray, Slave Hunter and Slave Master - END
 

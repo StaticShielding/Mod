@@ -16,6 +16,7 @@
 #include "Events/EventTrigger.h"
 
 #define	UNIT_BIRTHMARK_TEMP_UNIT	20000
+#define	UNIT_ID_TEMP_UNIT		(MAX_INT - 1)
 
 class CvDiploParameters;
 class CvPlayerAI;
@@ -596,6 +597,7 @@ public:
 	int getNumShips() const;// WTP, ray, easily counting Ships - START
 	DllExport CvUnit* getUnit(int iID) const;
 	CvUnit* addUnit();
+	CvUnit* addTempUnit();
 	void addExistingUnit(CvUnit *pUnit);
 	bool deleteUnit(int iID);
 	CvUnit* getAndRemoveUnit(int iId);
@@ -1251,7 +1253,7 @@ protected:
 	CvUnit* nextUnitInternal(int* pIterIdx) const;
 
 	// Temp unit which is used to generate paths for hypothetical units.
-	// Kept around rather than created each usage to avoid chewing through the ID space.
+	// Uses a reserved unit ID so local-only path checks cannot desync real unit IDs.
 	CvUnit* m_pTempUnit;
 
 	// transport feeder - start - Nightinggale

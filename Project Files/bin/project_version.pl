@@ -68,7 +68,7 @@ sub handleFile
 	@lines = to2010(\@lines) if $version == 2010;
 	@lines = to2017(\@lines) if $version == 2017;
 	
-	open (my $output, "> " . $file) or die "Can't open file " . $file . "\n" . $!;
+	open (my $output, ">", $file) or die "Can't open file " . $file . "\n" . $!;
 	
 	print $output join("\n", @lines);
 	close $output;

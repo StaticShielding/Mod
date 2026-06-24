@@ -440,7 +440,7 @@ sub writeFile
 		return if $file_content eq $$text;
 	}
 
-	open (my $output_file, "> " . $file) or die "Can't open file " . $file . "\n" . $!;
+	open (my $output_file, ">", $file) or die "Can't open file " . $file . "\n" . $!;
 	print $output_file $$text;
 	close $output_file;
 }

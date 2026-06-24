@@ -1541,7 +1541,7 @@ CvUnit* CvPlayer::initUnit(UnitTypes eUnit, ProfessionTypes eProfession, Coordin
 
 	OOS_LOG("Init unit", getTypeStr(eUnit));
 
-	CvUnit* pUnit = addUnit();
+	CvUnit* pUnit = (iBirthmark == UNIT_BIRTHMARK_TEMP_UNIT) ? addTempUnit() : addUnit();
 
 	FAssertMsg(pUnit != NULL, "Unit is not assigned a valid value");
 	if (NULL != pUnit)
@@ -10282,6 +10282,22 @@ CvUnit* CvPlayer::getUnit(int iID) const
 CvUnit* CvPlayer::addUnit()
 {
 	return (m_units.addNew());
+}
+
+CvUnit* CvPlayer::addTempUnit()
+{
+	CvUnitAI* pUnit = new CvUnitAI();
+	int iTempUnitId = UNIT_ID_TEMP_UNIT;
+
+	while (m_units.getById(iTempUnitId) != NULL)
+	{
+		--iTempUnitId;
+	}
+
+	pUnit->setID(iTempUnitId);
+	m_units[pUnit->getID()] = pUnit;
+
+	return pUnit;
 }
 
 void CvPlayer::addExistingUnit(CvUnit *pUnit)
@@ -25506,13 +25522,16 @@ void CvPlayer::writeDesyncLog(FILE *f) const
 	fprintf(f, "\tPower: %d\n", getPower());
 	fprintf(f, "\tCheck Power: %d\n", ((CvPlayer*)this)->checkPower(false) ? 1 : 0);
 	fprintf(f, "\tTax Rate: %d\n", getTaxRate());
-	fprintf(f, "\tPrizes\n");
-	for (YieldTypes eYield = FIRST_YIELD; eYield < NUM_YIELD_TYPES; ++eYield)
+	if (is(CIV_CATEGORY_KING))
 	{
-		const CvYieldInfo& kYield = GC.getYieldInfo(eYield);
-		if (kYield.isCargo() && isYieldEuropeTradable(eYield))
+		fprintf(f, "\tPrizes\n");
+		for (YieldTypes eYield = FIRST_YIELD; eYield < NUM_YIELD_TYPES; ++eYield)
 		{
-			fprintf(f, "\t\t%S: %d %d\n", kYield.getDescription(), getYieldBuyPrice(eYield), getYieldSellPrice(eYield));
+			const CvYieldInfo& kYield = GC.getYieldInfo(eYield);
+			if (kYield.isCargo() && isYieldEuropeTradable(eYield))
+			{
+				fprintf(f, "\t\t%S: %d %d\n", kYield.getDescription(), getYieldBuyPrice(eYield), getYieldSellPrice(eYield));
+			}
 		}
 	}
 
