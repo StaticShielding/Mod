@@ -948,32 +948,20 @@ void CvPlayerAI::AI_makeAssignWorkDirty()
 	}
 }
 
-struct ApplyAssignWorkingPlots
-{
-	ApplyAssignWorkingPlots(CvCity& city_) : city(city_) {};
-
-	void operator()() const
-	{
-		city.AI_assignWorkingPlots();
-	}
-
-	CvCity& city;
-};
-
 void CvPlayerAI::AI_assignWorkingPlots()
 {
 	AI_manageEconomy();
 
-	tbb::task_group g;
-
+	// Cities must be processed sequentially in city-ID order. The former
+	// tbb::task_group fan-out ran all cities concurrently while the job search
+	// and removePopulationUnit mutate shared player/plot/city state, so the
+	// outcome (including ejecting citizens onto the map) depended on thread
+	// timing and desynced multiplayer clients.
 	int iLoop;
 	for (CvCity* pLoopCity = firstCity(&iLoop); pLoopCity != NULL; pLoopCity = nextCity(&iLoop))
 	{
-		// BUG: This is not thread safe, we need to protect removePop / updatePop
-		g.run(ApplyAssignWorkingPlots(*pLoopCity));
+		pLoopCity->AI_assignWorkingPlots();
 	}
-
-	g.wait();
 }
 
 

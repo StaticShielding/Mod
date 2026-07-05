@@ -8762,24 +8762,42 @@ void CvPlot::changeInvisibleVisibilityCount(TeamTypes eTeam, InvisibleTypes eInv
 
 int CvPlot::getNumUnits() const
 {
-	return m_units.getLength();
+	// Count only entries that resolve to a real unit instead of returning the
+	// raw list length. A stale (ghost) IDInfo entry can exist on one client
+	// only, and gameplay decisions gated on this count (e.g. spawning units on
+	// an adjacent empty plot without consuming RNG) would then desync.
+	int iCount = 0;
+	for (CLLNode<IDInfo>* pUnitNode = headUnitNode(); pUnitNode != NULL; pUnitNode = nextUnitNode(pUnitNode))
+	{
+		const CvUnit* pLoopUnit = ::getUnit(pUnitNode->m_data);
+		if (pLoopUnit != NULL && !pLoopUnit->isTempUnit())
+		{
+			++iCount;
+		}
+	}
+	return iCount;
 }
 
 
 CvUnit* CvPlot::getUnitByIndex(int iIndex) const
 {
-	CLLNode<IDInfo>* pUnitNode;
-
-	pUnitNode = m_units.nodeNum(iIndex);
-
-	if (pUnitNode != NULL)
+	// Index over the same filtered list that getNumUnits() counts, so loops of
+	// the form "for (i = 0; i < getNumUnits(); ++i) getUnitByIndex(i)" always
+	// visit every real unit even if a stale entry sits in the node list.
+	int iCount = 0;
+	for (CLLNode<IDInfo>* pUnitNode = headUnitNode(); pUnitNode != NULL; pUnitNode = nextUnitNode(pUnitNode))
 	{
-		return ::getUnit(pUnitNode->m_data);
+		CvUnit* pLoopUnit = ::getUnit(pUnitNode->m_data);
+		if (pLoopUnit != NULL && !pLoopUnit->isTempUnit())
+		{
+			if (iCount == iIndex)
+			{
+				return pLoopUnit;
+			}
+			++iCount;
+		}
 	}
-	else
-	{
-		return NULL;
-	}
+	return NULL;
 }
 
 
@@ -8884,7 +8902,12 @@ CvUnit* CvPlot::getUnitNodeLoop(CLLNode<IDInfo>*& pUnitNode) const
 		FAssertMsg(pUnit != NULL, "Plot has a NULL unit");
 		if (pUnit == NULL)
 		{
-			return NULL;
+			// Skip stale entries instead of ending the iteration: returning
+			// NULL mid-list would make callers see different unit sets on
+			// clients that disagree about the ghost entry. The entry is kept
+			// (non-destructive) so real units are never dropped; the assert
+			// above still flags it for diagnosis in assert builds.
+			continue;
 		}
 
 		FAssertMsg(!pUnit->isTempUnit(), "Plot has a temporary unit");
