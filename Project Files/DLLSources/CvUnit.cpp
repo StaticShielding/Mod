@@ -17064,9 +17064,18 @@ int CvUnit::getRemainingMovesAfterPFMoves(int iPFMoves) const
 
 void CvUnit::writeDesyncLog(FILE* f) const
 {
-	fprintf(f, "\tUnit %d (%d,%d) %S\n", getID(), plot()->getX_INLINE(), plot()->getY_INLINE(), getName().c_str());
+	// units in Europe/Port Royal or otherwise off the map have no plot
+	const CvPlot* pPlot = plot();
+	if (pPlot != NULL)
+	{
+		fprintf(f, "\tUnit %d (%d,%d) %S\n", getID(), pPlot->getX_INLINE(), pPlot->getY_INLINE(), getName().c_str());
+	}
+	else
+	{
+		fprintf(f, "\tUnit %d (off map) %S\n", getID(), getName().c_str());
+	}
 	if (m_bAllowDangerousPath)
 	{
-		fprintf(f, "\t\t%Dangerous paths allowed\n");
+		fprintf(f, "\t\tDangerous paths allowed\n");
 	}
 }

@@ -25521,14 +25521,21 @@ void CvPlayer::writeDesyncLog(FILE *f) const
 	fprintf(f, "\tNumTradeRoutes: %d\n", getNumTradeRoutes());
 	fprintf(f, "\tPower: %d\n", getPower());
 	fprintf(f, "\tCheck Power: %d\n", ((CvPlayer*)this)->checkPower(false) ? 1 : 0);
-	fprintf(f, "\tTax Rate: %d\n", getTaxRate());
+	// tax rate only exists for colonial players; the getter asserts otherwise
+	if (is(CIV_CATEGORY_COLONIAL))
+	{
+		fprintf(f, "\tTax Rate: %d\n", getTaxRate());
+	}
 	if (is(CIV_CATEGORY_KING))
 	{
+		// no isYieldEuropeTradable filter here: that check requires a parent
+		// player, which kings never have, and it used to skip every yield so
+		// no price data ended up in the log at all
 		fprintf(f, "\tPrizes\n");
 		for (YieldTypes eYield = FIRST_YIELD; eYield < NUM_YIELD_TYPES; ++eYield)
 		{
 			const CvYieldInfo& kYield = GC.getYieldInfo(eYield);
-			if (kYield.isCargo() && isYieldEuropeTradable(eYield))
+			if (kYield.isCargo())
 			{
 				fprintf(f, "\t\t%S: %d %d\n", kYield.getDescription(), getYieldBuyPrice(eYield), getYieldSellPrice(eYield));
 			}
@@ -25697,6 +25704,13 @@ std::vector<CvUnit*> CvPlayer::getPortUnitsByProfession(ProfessionTypes eProfess
 
 CvUnit* CvPlayer::getOrCreateTempUnit(UnitTypes eUnit, int iX, int iY)
 {
+	// Temp units must only be created from synced game-core code executed by
+	// all clients. A one-sided creation consumes a selection-group slot and
+	// changes unit-map iteration layout on that client only, which desyncs
+	// later AI iteration order even though the temp unit itself is excluded
+	// from unit counts and plot lists.
+	FAssertMsg(GC.isMainThread(), "getOrCreateTempUnit must not run on a worker thread");
+
 	if (m_pTempUnit)
 	{
 		if (m_pTempUnit->plot())

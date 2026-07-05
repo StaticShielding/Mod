@@ -185,6 +185,20 @@ static const char* getArrayType(CivCategoryTypes eType)
 	return "";
 }
 
+// Names for hardcoded enums that have no info class (used by debug output
+// like the OOS savegame log; savegames never store conversion tables for
+// types >= NUM_JITarrayTypes). Rotating static buffers because a single log
+// line can request two type strings before printing either one.
+static const char* getHardcodedArrayType(const char* szPrefix, int iIndex)
+{
+	static char aszBuffers[4][48];
+	static int iNextBuffer = 0;
+	char* szBuffer = aszBuffers[iNextBuffer];
+	iNextBuffer = (iNextBuffer + 1) % 4;
+	sprintf(szBuffer, "%s_%d", szPrefix, iIndex);
+	return szBuffer;
+}
+
 const char* getArrayType(JITarrayTypes eType, int iIndex)
 {
 	if (iIndex == -1)
@@ -200,6 +214,13 @@ const char* getArrayType(JITarrayTypes eType, int iIndex)
 	case JIT_ARRAY_ARTSTYLE:           return GC.getArtStyleTypes((ArtStyleTypes)iIndex); // use the actual art style string for type
 	case JIT_ARRAY_PLOT_TYPE:          return getArrayType(static_cast<PlotTypes>(iIndex));
 	case JIT_ARRAY_CIV_CATEGORY:       return getArrayType(static_cast<CivCategoryTypes>(iIndex));
+	case JIT_ARRAY_PLAYER:             return getHardcodedArrayType("PLAYER", iIndex);
+	case JIT_ARRAY_TEAM:               return getHardcodedArrayType("TEAM", iIndex);
+	case JIT_ARRAY_STRATEGY:           return getHardcodedArrayType("STRATEGY", iIndex);
+	case JIT_ARRAY_CONTACT:            return getHardcodedArrayType("CONTACT", iIndex);
+	case JIT_ARRAY_EMOTION:            return getHardcodedArrayType("EMOTION", iIndex);
+	case JIT_ARRAY_FEAT:               return getHardcodedArrayType("FEAT", iIndex);
+	case JIT_ARRAY_MISSION_AI:         return getHardcodedArrayType("MISSION_AI", iIndex);
 	}
 	const CvInfoBase *pInfo = getBaseInfo(eType, iIndex);
 	if (pInfo == NULL)
