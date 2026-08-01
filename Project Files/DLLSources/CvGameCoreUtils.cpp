@@ -1149,7 +1149,7 @@ int pathCost(FAStarNode* parent, FAStarNode* node, int data, const void* pointer
 		!USE_CLASSIC_MOVEMENT_SYSTEM &&
 		!pSelectionGroup->AI_isControlled())
 	{
-		// UI case (finder!=0): use finder’s dest.
+		// UI case (finder!=0): use finderï¿½s dest.
 		// K-Mod case (finder==0): rely on hint passed in data arg 
 		const bool isFirstEdge = (parent->m_pParent == NULL);
 		const bool isGoalEdge = (finder != 0
@@ -2438,6 +2438,17 @@ void postLoadGameFixes()
 		kPlayer.postLoadFixes();
 	}
 
+	// One-time migration for the per-colony tax fix (see
+	// CvPlayer::migrateLegacySharedKingTaxState for details).
+	for (PlayerTypes eKing = FIRST_PLAYER; eKing < NUM_PLAYER_TYPES; ++eKing)
+	{
+		CvPlayer& kKing = GET_PLAYER(eKing);
+		if (kKing.isAlive() && kKing.isEurope())
+		{
+			kKing.migrateLegacySharedKingTaxState();
+		}
+	}
+
 #ifdef _DEBUG
 	//jburet, pointer sanity check
 	for (PlayerTypes ePlayer = FIRST_PLAYER; ePlayer < NUM_PLAYER_TYPES; ++ePlayer)
@@ -2452,7 +2463,10 @@ void postLoadGameFixes()
 			CvPlayer* kColony = &kPlayer;
 			FAssertMsg(kKing != NULL, "Pointer to Parent Player not initialized");
 			FAssertMsg(kKing->getID() == kColony->getParent(), "Pointer to Parent Player doesn't point on the right player");
-			FAssertMsg(kKing->getColony() == kColony->getID(), "Pointer to Parent Player doesn't point on the right player");
+			// NOTE: kKing->getColony() == kColony->getID() does NOT hold when
+			// two same-civ colonies share one king - the singular colony
+			// back-pointer can only register one of them. The king's
+			// registered colony must still point back (checked below).
 		}
 
 		if (kPlayer.getColony() != NO_PLAYER)

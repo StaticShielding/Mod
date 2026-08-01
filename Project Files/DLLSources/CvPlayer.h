@@ -790,8 +790,9 @@ public:
 	void setYieldScoreTotal(YieldTypes eYield, int iValue);
 	void changeYieldCountScoreTotal(YieldTypes eYield, int iChange);
 	const int getFullYieldScore();
-	const int getTaxRaiseChance();
+	const int getTaxRaiseChance(CvPlayer& kColony);
 	const int getTaxThresold();
+	void migrateLegacySharedKingTaxState(); // one-time savegame migration for per-colony taxes
 
 	// setting iAmountSold to something negative means something was bought
 	void changeYieldTradedCounters(TradeLocationTypes eScreen, YieldTypes eYield, int iAmountSold, int iUnitPrice = MIN_INT);
@@ -1204,7 +1205,8 @@ protected:
 	void doTaxRaises(); //WTP, jburet, Tax Reform
 	void doAfricaPrices(); // R&R, ray, Africa
 	void doPortRoyalPrices(); // R&R, ray, Port Royal
-	void wipeRoyalYieldScore(); //WTP, jburet, Tax Reform
+	void wipeRoyalYieldScore(); //WTP, jburet, Tax Reform (legacy; only used by the savegame migration)
+	void wipeColonialYieldScore(); // per-colony taxes: reset this colony's own trade counters
 
 	const int getFullYieldScore(bool fullCalculation);//WTP, jburet, Tax Reform
 	const int getTaxThresold(bool fullCalculation);//WTP, jburet, Tax Reform

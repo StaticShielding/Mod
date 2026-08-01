@@ -3308,13 +3308,15 @@ void CvPlayer::handleDiploEvent(DiploEventTypes eDiploEvent, PlayerTypes ePlayer
 	case DIPLOEVENT_REFUSE_TAX_RATE:
 		{
 			AI_changeMemoryCount(ePlayer, MEMORY_REFUSED_TAX, 1);
-			CvPlayer& kPlayer = *getColonyPlayer();
+			// the REFUSING player, not the singular registered colony - with
+			// two same-civ colonies under one king these can differ
+			CvPlayer& kPlayer = GET_PLAYER(ePlayer);
 			YieldTypes eYield = (YieldTypes) iData1;
 			kPlayer.setYieldEuropeTradable(eYield, false);
 			// R&R, ray, Improvements to Tax Mechanism - START
-			setYieldScoreTotal(eYield, 0);// R&R, vetiarvind, price dependent tax rate change
+			kPlayer.setYieldScoreTotal(eYield, 0);// R&R, vetiarvind, price dependent tax rate change
 
-			wipeRoyalYieldScore();
+			kPlayer.wipeColonialYieldScore();
 
 			// R&R, ray, Improvements to Tax Mechanism - END
 			CvCity* pCity = kPlayer.getCity(iData2);
@@ -18502,21 +18504,25 @@ int CvPlayer::getYieldSoldTotal(TradeLocationTypes eLocation, YieldTypes eYield)
 
 // This methode returns the revenue brought by a specific Yield
 // It is used by the King for taxation purpose.
+// The score now accumulates on the COLONIAL player (one score per colony);
+// kings only keep legacy values from old savegames until the one-time
+// migration in postLoadGameFixes clears them. A king used to hold one pooled
+// score, which broke same-civ games where two colonies share one king.
 int CvPlayer::getYieldScoreTotal(YieldTypes eYield) const
 {
-	FAssert(is(CIV_CATEGORY_KING));
+	FAssert(is(CIV_CATEGORY_COLONIAL) || is(CIV_CATEGORY_KING));
 	return m_em_iYieldScoreTotal.get(eYield);
 }
 
 void CvPlayer::setYieldScoreTotal(YieldTypes eYield, int iValue)
 {
-	FAssert(is(CIV_CATEGORY_KING));
+	FAssert(is(CIV_CATEGORY_COLONIAL) || is(CIV_CATEGORY_KING));
 	m_em_iYieldScoreTotal.set(eYield, iValue);
 }
 
 void CvPlayer::changeYieldCountScoreTotal(YieldTypes eYield, int iChange)
 {
-	FAssert(is(CIV_CATEGORY_KING));
+	FAssert(is(CIV_CATEGORY_COLONIAL) || is(CIV_CATEGORY_KING));
 	int iChangePositive = iChange >= 0 ? iChange : -iChange;
 	m_em_iYieldScoreTotal.add(eYield, iChangePositive);
 }
@@ -18538,21 +18544,90 @@ void CvPlayer::changeYieldTradedCounters(TradeLocationTypes eLocation, YieldType
 		{
 			iUnitPrice = pKing->getYieldBuyPrice(eYield);
 		}
-		pKing->changeYieldCountScoreTotal(eYield, iAmountSold*iUnitPrice);
+		// accumulate the tax score on the colony that traded, not on the king:
+		// two same-civ colonies share one king, and a pooled royal score made
+		// one colony's trading raise the other colony's taxes
+		if (pColonial != NULL)
+		{
+			pColonial->changeYieldCountScoreTotal(eYield, iAmountSold*iUnitPrice);
+		}
 	}
 	
 	pColonial->changeYieldTradedTaxCounter(eLocation, eYield, iAmountSold);
 	pKing->changeYieldTradedTaxCounter(eLocation, eYield, iAmountSold);
 }
 
-// This method is called by the King to reset his trade counters after a tax increase "proposal"
+// Resets the king's legacy trade counters. Scores now accumulate on the
+// colonial players (see changeYieldTradedCounters); this remains only for the
+// one-time savegame migration in postLoadGameFixes.
 void CvPlayer::wipeRoyalYieldScore()
 {
 	FAssert(isEurope());
-	FAssert(getColonyPlayer() != NULL);
 	for (YieldTypes eYieldCargo = FIRST_YIELD; eYieldCargo < NUM_CARGO_YIELD_TYPES; eYieldCargo++)
 	{
-		if (!getColonyPlayer()->isYieldEuropeTradable(eYieldCargo)) continue; //skip whatever is on embargo
+		setYieldScoreTotal(eYieldCargo, 0);
+	}
+}
+
+// One-time migration for the per-colony tax fix, called on each king from
+// postLoadGameFixes. Tax trade scores used to accumulate on the king; they
+// now accumulate on each colonial player. A non-zero royal score therefore
+// marks a savegame from before the fix: average the tax rates of all colonies
+// sharing this king (with two same-civ colonies only the registered one was
+// ever taxed, so e.g. rates 16/0 become 8/8) and clear the legacy royal
+// score. The new code never writes the royal score again, so this cannot
+// re-run and re-average rates that later diverge legitimately. Runs
+// identically on all clients (synced load path); no savegame format change,
+// only values.
+void CvPlayer::migrateLegacySharedKingTaxState()
+{
+	FAssert(isEurope());
+
+	bool bHasLegacyScore = false;
+	for (YieldTypes eYield = FIRST_YIELD; eYield < NUM_CARGO_YIELD_TYPES; ++eYield)
+	{
+		if (getYieldScoreTotal(eYield) != 0)
+		{
+			bHasLegacyScore = true;
+			break;
+		}
+	}
+	if (!bHasLegacyScore)
+		return;
+
+	int iTaxSum = 0;
+	int iNumColonies = 0;
+	for (PlayerTypes eColony = FIRST_PLAYER; eColony < NUM_PLAYER_TYPES; ++eColony)
+	{
+		const CvPlayer& kColony = GET_PLAYER(eColony);
+		if (kColony.isAlive() && kColony.getParent() == getID() && kColony.is(CIV_CATEGORY_COLONIAL))
+		{
+			iTaxSum += kColony.getTaxRate();
+			++iNumColonies;
+		}
+	}
+	if (iNumColonies > 1)
+	{
+		const int iAverageTaxRate = iTaxSum / iNumColonies;
+		for (PlayerTypes eColony = FIRST_PLAYER; eColony < NUM_PLAYER_TYPES; ++eColony)
+		{
+			CvPlayer& kColony = GET_PLAYER(eColony);
+			if (kColony.isAlive() && kColony.getParent() == getID() && kColony.is(CIV_CATEGORY_COLONIAL))
+			{
+				kColony.setTaxRate(iAverageTaxRate);
+			}
+		}
+	}
+	wipeRoyalYieldScore();
+}
+
+// Called on the colony to reset its trade counters after a tax change
+void CvPlayer::wipeColonialYieldScore()
+{
+	FAssert(is(CIV_CATEGORY_COLONIAL));
+	for (YieldTypes eYieldCargo = FIRST_YIELD; eYieldCargo < NUM_CARGO_YIELD_TYPES; eYieldCargo++)
+	{
+		if (!isYieldEuropeTradable(eYieldCargo)) continue; //skip whatever is on embargo
 
 		setYieldScoreTotal(eYieldCargo, 0);
 
@@ -18567,12 +18642,11 @@ const int CvPlayer::getFullYieldScore()
 
 const int CvPlayer::getFullYieldScore(bool fullCalculation)
 {
-	FAssert(isEurope());
-	FAssert(getColonyPlayer() != NULL);
+	FAssert(is(CIV_CATEGORY_COLONIAL));
 	int iGrandTotal = 0;
 	for (YieldTypes eYieldCargo = FIRST_YIELD; eYieldCargo < NUM_CARGO_YIELD_TYPES; eYieldCargo++)
 	{
-		if (!getColonyPlayer()->isYieldEuropeTradable(eYieldCargo)) continue; //skip whatever is on embargo
+		if (!isYieldEuropeTradable(eYieldCargo)) continue; //skip whatever is on embargo
 		iGrandTotal += getYieldScoreTotal(eYieldCargo);
 	}
 
@@ -18594,20 +18668,20 @@ const int CvPlayer::getTaxThresold()
 
 const int CvPlayer::getTaxThresold(bool fullCalculation)
 {
-	FAssert(is(CIV_CATEGORY_KING));
-	CvPlayerAI& pColony = *getColonyPlayer();
+	// now computed on the colony itself (per-colony taxes; see doTaxRaises)
+	FAssert(is(CIV_CATEGORY_COLONIAL));
 	int iMultiplier = 100;
 	for (TraitTypes eTrait = FIRST_TRAIT; eTrait < NUM_TRAIT_TYPES; ++eTrait)
 	{
 		const CvTraitInfo& kTrait = GC.getTraitInfo(eTrait);
-		if (pColony.hasTrait(eTrait))
+		if (hasTrait(eTrait))
 		{
 			iMultiplier += kTrait.getTaxRateThresholdModifier();
 		}
 	}
 
 	// TAX_TRADE_THRESHOLD_TAX_RATE_PERCENT is a vanilla global, defined at 1000
-	iMultiplier += pColony.getTaxRate() * GLOBAL_DEFINE_TAX_TRADE_THRESHOLD_TAX_RATE_PERCENT / 100;
+	iMultiplier += getTaxRate() * GLOBAL_DEFINE_TAX_TRADE_THRESHOLD_TAX_RATE_PERCENT / 100;
 
 	int threshold = GLOBAL_DEFINE_TAX_TRADE_THRESHOLD * std::max(100, iMultiplier)
 		* GC.getGameSpeedInfo(GC.getGameINLINE().getGameSpeedType()).getGrowthPercent();
@@ -18664,7 +18738,8 @@ YieldTypes CvPlayer::getHighestTradedYield(bool bCalledFrom_hasHighestTradedYiel
 	for (YieldTypes eYield = FIRST_YIELD; eYield < NUM_CARGO_YIELD_TYPES; ++eYield)
 	{
 		// reverse order of ifs compared to vanilla. We now go from fastest to slowest tests - Nightinggale
-		if ((eBestYield == NO_YIELD) || (pKing->getYieldScoreTotal(eYield) > pKing->getYieldScoreTotal(eBestYield)))
+		// the score lives on the colony now (per-colony taxes)
+		if ((eBestYield == NO_YIELD) || (pColony->getYieldScoreTotal(eYield) > pColony->getYieldScoreTotal(eBestYield)))
 		{
 			if (pColony->isYieldEuropeTradable(eYield))
 			{
@@ -18798,8 +18873,8 @@ void CvPlayer::changeTaxRate(int iChange)
 	FAssert(kKing != NULL);
 
 	if (kKing == NULL) return;
-	//reset yields traded
-	kKing->wipeRoyalYieldScore();
+	//reset yields traded (this colony's own counters; per-colony taxes)
+	wipeColonialYieldScore();
 
 	CvString szTextKey = (iOldRate < getTaxRate() ? "TXT_KEY_TAX_RATE_CHANGED" : "TXT_KEY_TAX_RATE_LOWERED");
 	CvWString szBuffer = gDLL->getText(szTextKey.GetCString(), kKing->getNameKey(), iOldRate, getTaxRate());
@@ -19637,22 +19712,20 @@ void CvPlayer::doPrices()
 }
 
 //returns a tax hike chance out of 1000
-const int CvPlayer::getTaxRaiseChance()
+const int CvPlayer::getTaxRaiseChance(CvPlayer& kColony)
 {
 	FAssertMsg(isEurope(), "Only the European Homeland player - i.e the King - should calculate tax raises on his colony");
-	FAssertMsg(getColonyPlayer() != NULL, "getColonyPlayer() is not initialized");
-	CvPlayer& kColony = *getColonyPlayer();
-
-	FAssertMsg(getColony() == kColony.getID(), "The Europe player shall rise taxes on his own colonies only");
+	FAssertMsg(kColony.getParent() == getID(), "The Europe player shall rise taxes on his own colonies only");
 
 	if (GC.getEraInfo(getCurrentEra()).isRevolution()) return 0;
-	if (!hasHighestTradedYield()) return 0;
+	if (!kColony.hasHighestTradedYield()) return 0;
 
 	// If the colony is already above the max tax rate, then there is no chance
 	if (kColony.getTaxRate() >= kColony.NBMOD_GetMaxTaxRate()) return 0;
 
 	// the revenue fraction for tax purpose is now calculated here
-	if (getFullYieldScore(true) <= getTaxThresold(true)) return 0;
+	// (per-colony score and threshold; a shared king may have several colonies)
+	if (kColony.getFullYieldScore(true) <= kColony.getTaxThresold(true)) return 0;
 
 	int iAttitudeModifier = AI().AI_getAttitudeVal(kColony.getID()) * GLOBAL_DEFINE_TAX_TRADE_INCREASE_CHANCE_KING_ATTITUDE_BASE;
 
@@ -19671,48 +19744,56 @@ const int CvPlayer::getTaxRaiseChance()
 void CvPlayer::doTaxRaises()
 {
 	FAssertMsg(isEurope(), "Only the European Homeland player - i.e the King - should calculate tax raises on his colony");
-	FAssertMsg(getColonyPlayer() != NULL, "getColonyPlayer() is not initialized");
 
-	CvPlayer& kColony = *getColonyPlayer();
-	FAssertMsg(getColony() == kColony.getID(), "The Europe player shall rise taxes on his own colonies only");
-
-	const int iTaxChangeChance = getTaxRaiseChance();
-
-	if (iTaxChangeChance <= 0)
-		return; // no change of a tax increase
-
-	if (GC.getGameINLINE().getSorenRandNum(1000, "Tax rate increase") >= iTaxChangeChance)
-		return; //Nah, we don't feel like increasing the tax right away
-
-	FAssert(hasHighestTradedYield());
-
-	const int iOldTaxRate = kColony.getTaxRate();
-	int iAttemptedNewTaxRate = iOldTaxRate + 1 + GC.getGameINLINE().getSorenRandNum(GLOBAL_DEFINE_TAX_RATE_MAX_INCREASE, "Tax Rate Increase");
-	int iNewTaxRate = kColony.NBMOD_GetNewTaxRate(iAttemptedNewTaxRate);
-
-	if (!kColony.isHuman())
+	// Process EVERY colony of this king. The old code only ever taxed the one
+	// colony registered in the singular m_pColony back-pointer, so with two
+	// same-civ players sharing a king only one of them was ever taxed (and the
+	// pooled trade score meant the other player's trading sped that up).
+	// Same child-iteration pattern as initFreeUnits.
+	for (PlayerTypes eColony = FIRST_PLAYER; eColony < NUM_PLAYER_TYPES; ++eColony)
 	{
-		int iAIMaxTaxRate = GC.getHandicapInfo(getHandicapType()).getAIMaxTaxrate();
-		if (iNewTaxRate > iAIMaxTaxRate)
-			iNewTaxRate = iAIMaxTaxRate;
-	}
+		CvPlayerAI& kColony = GET_PLAYER(eColony);
+		if (!kColony.isAlive() || kColony.getParent() != getID() || !kColony.is(CIV_CATEGORY_COLONIAL))
+			continue;
 
-	if( iNewTaxRate > 99 )
-	{
-		FAssertMsg(false, "Tax Rate is over 99% - should never happen.");
-		iNewTaxRate = 99;
-	}
+		const int iTaxChangeChance = getTaxRaiseChance(kColony);
 
-	int iChange = iNewTaxRate - iOldTaxRate;
-	if(iChange > 0)
-	{
-		if(kColony.isHuman())
+		if (iTaxChangeChance <= 0)
+			continue; // no chance of a tax increase for this colony
+
+		if (GC.getGameINLINE().getSorenRandNum(1000, "Tax rate increase") >= iTaxChangeChance)
+			continue; //Nah, we don't feel like increasing the tax right away
+
+		FAssert(kColony.hasHighestTradedYield());
+
+		const int iOldTaxRate = kColony.getTaxRate();
+		int iAttemptedNewTaxRate = iOldTaxRate + 1 + GC.getGameINLINE().getSorenRandNum(GLOBAL_DEFINE_TAX_RATE_MAX_INCREASE, "Tax Rate Increase");
+		int iNewTaxRate = kColony.NBMOD_GetNewTaxRate(iAttemptedNewTaxRate);
+
+		if (!kColony.isHuman())
 		{
-			kColony.taxIncreaseDiploCall(iOldTaxRate, iNewTaxRate, iChange);
+			int iAIMaxTaxRate = GC.getHandicapInfo(getHandicapType()).getAIMaxTaxrate();
+			if (iNewTaxRate > iAIMaxTaxRate)
+				iNewTaxRate = iAIMaxTaxRate;
 		}
-		else
+
+		if( iNewTaxRate > 99 )
 		{
-			kColony.changeTaxRate(iChange);
+			FAssertMsg(false, "Tax Rate is over 99% - should never happen.");
+			iNewTaxRate = 99;
+		}
+
+		int iChange = iNewTaxRate - iOldTaxRate;
+		if(iChange > 0)
+		{
+			if(kColony.isHuman())
+			{
+				kColony.taxIncreaseDiploCall(iOldTaxRate, iNewTaxRate, iChange);
+			}
+			else
+			{
+				kColony.changeTaxRate(iChange);
+			}
 		}
 	}
 
