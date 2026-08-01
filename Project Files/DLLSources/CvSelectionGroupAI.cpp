@@ -211,6 +211,14 @@ bool CvSelectionGroupAI::AI_update()
 		// if we want to force the group to attack, force another attack
 		if (m_bGroupAttack)
 		{
+			// A visible (async) combat launched by the previous groupAttack can
+			// still be resolving; keep the attack queued and retry next slice
+			// instead of re-entering groupAttack while busy.
+			if (isBusy())
+			{
+				break;
+			}
+
 			m_bGroupAttack = false;
 
 			groupAttack(CREATE_ASSERT_DATA, m_iGroupAttackX, m_iGroupAttackY, MOVE_DIRECT_ATTACK, bFailedAlreadyFighting);

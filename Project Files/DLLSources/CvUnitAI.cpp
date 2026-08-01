@@ -14264,8 +14264,10 @@ bool CvUnitAI::AI_anyAttack(int iRange, int iOddsThreshold, int iMinStack, bool 
 
 								if (bCanBombard)
 								{
+									// Super Forts: canBombard() can be true for an adjacent
+									// bombardable improvement with no city, so bombardTarget()
+									// legitimately returns NULL here.
 									CvCity* pCity = bombardTarget(pLoopPlot);
-									FAssert(pCity != NULL);
 									if (pCity != NULL)
 									{
 										int iValue = getGroup()->AI_attackOdds(pCity->plot(), true);

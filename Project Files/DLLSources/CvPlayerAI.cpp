@@ -3583,7 +3583,8 @@ bool CvPlayerAI::AI_counterPropose(PlayerTypes ePlayer, const CLinkList<TradeDat
 
 
 	// R&R, ray, Bargaining - START
-	bool acceptsBargaining = this->isWillingToBargain(kTradingPartner.getID());
+	// isWillingToBargain is native-only (asserts isNative); Europeans never bargain.
+	bool acceptsBargaining = isNative() && this->isWillingToBargain(kTradingPartner.getID());
 
 	if(acceptsBargaining)
 	{
