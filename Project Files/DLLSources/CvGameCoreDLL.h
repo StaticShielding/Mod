@@ -32,6 +32,7 @@
 #include <set>
 #include <deque>
 #include <queue>
+#include <sstream>
 
 #define DllExport   __declspec( dllexport )
 

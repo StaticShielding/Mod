@@ -124,4 +124,6 @@ bool FAssertDlg(const char*, const char*, const char*, unsigned int,
 #define FAssertMsgWithCaller( data, expr, msg )
 #endif
 
+#define FErrorMsgWithCaller(data, msg) FAssertMsgWithCaller(data, false, msg)
+
 #endif // FASSERT_H
