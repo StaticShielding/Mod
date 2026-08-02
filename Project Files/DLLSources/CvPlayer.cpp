@@ -18571,41 +18571,56 @@ void CvPlayer::wipeRoyalYieldScore()
 
 // One-time migration for the per-colony tax fix, called on each king from
 // postLoadGameFixes. Tax trade scores used to accumulate on the king; they
-// now accumulate on each colonial player. A non-zero royal score therefore
-// marks a savegame from before the fix: average the tax rates of all colonies
-// sharing this king (with two same-civ colonies only the registered one was
-// ever taxed, so e.g. rates 16/0 become 8/8) and clear the legacy royal
-// score. The new code never writes the royal score again, so this cannot
-// re-run and re-average rates that later diverge legitimately. Runs
-// identically on all clients (synced load path); no savegame format change,
-// only values.
+// now accumulate on each colonial player. Average the tax rates of all
+// colonies sharing this king (with two same-civ colonies only the registered
+// one was ever taxed, so e.g. rates 16/0 become 8/8) and clear the legacy
+// royal score. Gated by a serialized per-king flag rather than the legacy
+// score: the old code wiped the royal score after every accepted tax raise,
+// so a pre-fix save can legitimately hold an all-zero score and the flag is
+// the only reliable "already migrated" marker. Saves written by this DLL
+// carry the flag, so later legitimate rate divergence is never re-averaged.
+// Runs identically on all clients (synced load path). Logs its decisions to
+// Logs\TaxMigration.log for diagnosis.
 void CvPlayer::migrateLegacySharedKingTaxState()
 {
 	FAssert(isEurope());
 
-	bool bHasLegacyScore = false;
+	if (m_bTaxMigrationDone)
+	{
+		gDLL->logMsg("TaxMigration.log", CvString::format("King player %d (%S): migration already done, skipping", getID(), getCivilizationDescription(0)).c_str());
+		return;
+	}
+
+	gDLL->logMsg("TaxMigration.log", CvString::format("King player %d (%S): running per-colony tax migration", getID(), getCivilizationDescription(0)).c_str());
+
+	// dump the legacy pooled royal score (may legitimately be all zero if the
+	// save was made right after a tax raise wiped it)
 	for (YieldTypes eYield = FIRST_YIELD; eYield < NUM_CARGO_YIELD_TYPES; ++eYield)
 	{
-		if (getYieldScoreTotal(eYield) != 0)
+		const int iScore = getYieldScoreTotal(eYield);
+		if (iScore != 0)
 		{
-			bHasLegacyScore = true;
-			break;
+			gDLL->logMsg("TaxMigration.log", CvString::format("  legacy royal score: yield %d = %d", (int)eYield, iScore).c_str());
 		}
 	}
-	if (!bHasLegacyScore)
-		return;
 
 	int iTaxSum = 0;
 	int iNumColonies = 0;
 	for (PlayerTypes eColony = FIRST_PLAYER; eColony < NUM_PLAYER_TYPES; ++eColony)
 	{
 		const CvPlayer& kColony = GET_PLAYER(eColony);
-		if (kColony.isAlive() && kColony.getParent() == getID() && kColony.is(CIV_CATEGORY_COLONIAL))
+		if (!kColony.isAlive() || kColony.getParent() != getID())
+		{
+			continue;
+		}
+		gDLL->logMsg("TaxMigration.log", CvString::format("  child player %d (%S): category %d, tax rate %d", (int)eColony, kColony.getCivilizationDescription(0), (int)kColony.getCivCategoryTypes(), kColony.is(CIV_CATEGORY_COLONIAL) ? kColony.getTaxRate() : -1).c_str());
+		if (kColony.is(CIV_CATEGORY_COLONIAL))
 		{
 			iTaxSum += kColony.getTaxRate();
 			++iNumColonies;
 		}
 	}
+
 	if (iNumColonies > 1)
 	{
 		const int iAverageTaxRate = iTaxSum / iNumColonies;
@@ -18617,8 +18632,15 @@ void CvPlayer::migrateLegacySharedKingTaxState()
 				kColony.setTaxRate(iAverageTaxRate);
 			}
 		}
+		gDLL->logMsg("TaxMigration.log", CvString::format("  averaged tax rate across %d colonies: %d", iNumColonies, iAverageTaxRate).c_str());
 	}
+	else
+	{
+		gDLL->logMsg("TaxMigration.log", CvString::format("  no averaging (%d colony under this king)", iNumColonies).c_str());
+	}
+
 	wipeRoyalYieldScore();
+	m_bTaxMigrationDone = true;
 }
 
 // Called on the colony to reset its trade counters after a tax change

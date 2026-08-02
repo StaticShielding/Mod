@@ -1061,6 +1061,7 @@ protected:
 	bool m_bExtendedGame;
 	bool m_bFoundedFirstCity;
 	bool m_bStrike;
+	bool m_bTaxMigrationDone; // kings only: per-colony tax savegame migration already ran
 	bool m_bHuman;
 	// R&R, ray, Bargaining - START
 	EnumMap<PlayerTypes, bool> m_em_bWillingToBargain;
