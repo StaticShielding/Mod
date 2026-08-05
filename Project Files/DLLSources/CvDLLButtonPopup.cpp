@@ -3426,20 +3426,29 @@ bool CvDLLButtonPopup::launchYieldImportExportPopup(CvPopup* pPopup, CvPopupInfo
 	// auto domestic trade - start
 	gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_HEADER"));
 
-	gDLL->getInterfaceIFace()->popupStartHLayout(pPopup, 0);
-	gDLL->getInterfaceIFace()->popupCreateCheckBoxes(pPopup, 1, 2*NUM_YIELD_TYPES, WIDGET_GENERAL, POPUP_LAYOUT_TOP);
-	gDLL->getInterfaceIFace()->popupSetCheckBoxText(pPopup, 0, L"<font=1>" + gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_MARKET") + L"</font>", 2*NUM_YIELD_TYPES, gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_MARKET_HELP").getWithoutFormatting());
-	gDLL->getInterfaceIFace()->popupSetCheckBoxState(pPopup, 0, pCity->isAutoTradeMarket(), 2*NUM_YIELD_TYPES);
-	gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_MAINTAIN_FACTOR"));
-	gDLL->getInterfaceIFace()->popupCreateSpinBox(pPopup, 2*NUM_YIELD_TYPES, L"", pCity->getAutoTradeMaintainFactor(), 1, 100, 1);
-	gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_CAP_FACTOR"));
-	gDLL->getInterfaceIFace()->popupCreateSpinBox(pPopup, 2*NUM_YIELD_TYPES + 1, L"", pCity->getAutoTradeImportCapFactor(), 1, 100, 1);
-	gDLL->getInterfaceIFace()->popupEndLayout(pPopup);
+	// one control per row with the control leftmost and its text to the right,
+	// so a narrow popup can never clip a control out of view
 
 	gDLL->getInterfaceIFace()->popupStartHLayout(pPopup, 0);
 	gDLL->getInterfaceIFace()->popupCreateCheckBoxes(pPopup, 1, 2*NUM_YIELD_TYPES + 1, WIDGET_GENERAL, POPUP_LAYOUT_TOP);
 	gDLL->getInterfaceIFace()->popupSetCheckBoxText(pPopup, 0, L"<font=1>" + gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_CONSTRUCTION") + L"</font>", 2*NUM_YIELD_TYPES + 1, gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_CONSTRUCTION_HELP").getWithoutFormatting());
 	gDLL->getInterfaceIFace()->popupSetCheckBoxState(pPopup, 0, pCity->isAutoTradeConstruction(), 2*NUM_YIELD_TYPES + 1);
+	gDLL->getInterfaceIFace()->popupEndLayout(pPopup);
+
+	gDLL->getInterfaceIFace()->popupStartHLayout(pPopup, 0);
+	gDLL->getInterfaceIFace()->popupCreateCheckBoxes(pPopup, 1, 2*NUM_YIELD_TYPES, WIDGET_GENERAL, POPUP_LAYOUT_TOP);
+	gDLL->getInterfaceIFace()->popupSetCheckBoxText(pPopup, 0, L"<font=1>" + gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_MARKET") + L"</font>", 2*NUM_YIELD_TYPES, gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_MARKET_HELP").getWithoutFormatting());
+	gDLL->getInterfaceIFace()->popupSetCheckBoxState(pPopup, 0, pCity->isAutoTradeMarket(), 2*NUM_YIELD_TYPES);
+	gDLL->getInterfaceIFace()->popupEndLayout(pPopup);
+
+	gDLL->getInterfaceIFace()->popupStartHLayout(pPopup, 0);
+	gDLL->getInterfaceIFace()->popupCreateSpinBox(pPopup, 2*NUM_YIELD_TYPES, L"", pCity->getAutoTradeMaintainFactor(), 1, 100, 1);
+	gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_MAINTAIN_FACTOR"));
+	gDLL->getInterfaceIFace()->popupEndLayout(pPopup);
+
+	gDLL->getInterfaceIFace()->popupStartHLayout(pPopup, 0);
+	gDLL->getInterfaceIFace()->popupCreateSpinBox(pPopup, 2*NUM_YIELD_TYPES + 1, L"", pCity->getAutoTradeImportCapFactor(), 1, 100, 1);
+	gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_CAP_FACTOR"));
 	gDLL->getInterfaceIFace()->popupEndLayout(pPopup);
 	// auto domestic trade - end
 

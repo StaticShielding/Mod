@@ -471,20 +471,20 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_POPUP_AUTO_TRADE_MAINTAIN_FACTOR</Tag>
-		<English>Reserve x</English>
-		<French>Réserve x</French>
-		<German>Vorrat x</German>
-		<Italian>Riserva x</Italian>
-		<Spanish>Reserva x</Spanish>
-		<Russian>Запас x</Russian>
+		<English>Reserve (x demand)</English>
+		<French>Réserve (x demande)</French>
+		<German>Vorrat (x Bedarf)</German>
+		<Italian>Riserva (x domanda)</Italian>
+		<Spanish>Reserva (x demanda)</Spanish>
+		<Russian>Запас (x спрос)</Russian>
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_POPUP_AUTO_TRADE_CAP_FACTOR</Tag>
-		<English>Limit x</English>
-		<French>Limite x</French>
-		<German>Limit x</German>
-		<Italian>Limite x</Italian>
-		<Spanish>Límite x</Spanish>
-		<Russian>Лимит x</Russian>
+		<English>Import limit (x demand)</English>
+		<French>Limite d'importation (x demande)</French>
+		<German>Importlimit (x Bedarf)</German>
+		<Italian>Limite di importazione (x domanda)</Italian>
+		<Spanish>Límite de importación (x demanda)</Spanish>
+		<Russian>Лимит импорта (x спрос)</Russian>
 	</TEXT>
 </Civ4GameText>
