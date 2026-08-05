@@ -702,6 +702,7 @@ enum TaskTypes
 	TASK_YIELD_TRADEROUTE, // transport feeder - Nightinggale
 	TASK_AUTO_TRADEROUTE, // auto traderoute - Nightinggale
 	TASK_CHOOSE_CITY_PLOT_YIELD,
+	TASK_AUTO_DOMESTIC_TRADE, // auto domestic trade
 
 	NUM_TASK_TYPES
 };

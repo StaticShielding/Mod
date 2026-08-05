@@ -1181,6 +1181,17 @@ void CvDLLButtonPopup::OnOkClicked(CvPopup* pPopup, PopupReturn *pPopupReturn, C
 								continue;
 						}
 
+						// auto domestic trade: in condensed mode the row set can change while the popup
+						// is open (a turn can roll in simultaneous MP); widgets that were never created
+						// read -1, which would otherwise be applied as maintain level/limit 65535
+						if (pPopupReturn->getCheckboxBitfield(eYield) < 0
+							|| pPopupReturn->getCheckboxBitfield(eExportYield) < 0
+							|| pPopupReturn->getSpinnerWidgetValue(eYield) < 0
+							|| pPopupReturn->getSpinnerWidgetValue(eExportYield) < 0)
+						{
+							continue;
+						}
+
 						// load yield data and store in human readable variable names
 						const bool bImport          = (pPopupReturn->getCheckboxBitfield(eYield)       & 0x01);
 						const bool bExport          = (pPopupReturn->getCheckboxBitfield(eExportYield) & 0x01);
@@ -1190,8 +1201,10 @@ void CvDLLButtonPopup::OnOkClicked(CvPopup* pPopup, PopupReturn *pPopupReturn, C
 						const int iMaintainLevel    =  pPopupReturn->getSpinnerWidgetValue(eExportYield);
 
 						// check if any data is different from the same data in the city
-						if (bImport != pCity->isImport(eYield)
-							|| bExport != pCity->isExport(eYield)
+						// auto domestic trade: compare against the manual checkbox state, not the
+						// effective one, so the automation state never leaks into the manual flags
+						if (bImport != pCity->isImportManual(eYield)
+							|| bExport != pCity->isExportManual(eYield)
 							|| bMaintainImport != pCity->getImportsMaintain(eYield)
 							|| bAutoExport != pCity->isAutoExport(eYield) // auto traderoute - Nightinggale
 							|| iMaintainLevel != pCity->getMaintainLevel(eYield)
@@ -1223,6 +1236,37 @@ void CvDLLButtonPopup::OnOkClicked(CvPopup* pPopup, PopupReturn *pPopupReturn, C
 				gDLL->sendDoTask(info.getData1(), TASK_AUTO_TRADEROUTE, 0, 0, bReset, bImportAll, bAutoExportAll, false);
 			}
 			// auto traderoute - end - Nightinggale
+
+			// auto domestic trade - start
+			if (pCity != NULL)
+			{
+				const int iMarketField       = pPopupReturn->getCheckboxBitfield(2*NUM_YIELD_TYPES);
+				const int iConstructionField = pPopupReturn->getCheckboxBitfield(2*NUM_YIELD_TYPES + 1);
+				const int iMaintainFactor    = pPopupReturn->getSpinnerWidgetValue(2*NUM_YIELD_TYPES);
+				const int iImportCapFactor   = pPopupReturn->getSpinnerWidgetValue(2*NUM_YIELD_TYPES + 1);
+
+				// widgets read -1 when they were never created; only apply when all of them existed
+				if (iMarketField >= 0 && iConstructionField >= 0 && iMaintainFactor >= 0 && iImportCapFactor >= 0)
+				{
+					// "Clear all" just disabled the automation via TASK_AUTO_TRADEROUTE(bReset), but
+					// the diff below still compares against the pre-task city state and could turn it
+					// back on; force both toggles off in that case (edited factors are still applied)
+					const bool bClearAll     = pPopupReturn->getButtonClicked() == 0;
+					const bool bMarket       = !bClearAll && (iMarketField & 0x01);
+					const bool bConstruction = !bClearAll && (iConstructionField & 0x01);
+					if (bMarket != pCity->isAutoTradeMarket()
+						|| bConstruction != pCity->isAutoTradeConstruction()
+						|| iMaintainFactor != pCity->getAutoTradeMaintainFactor()
+						|| iImportCapFactor != pCity->getAutoTradeImportCapFactor())
+					{
+						NetworkDataAutoDomesticInts buffer;
+						buffer.iMaintainFactor  = iMaintainFactor;
+						buffer.iImportCapFactor = iImportCapFactor;
+						gDLL->sendDoTask(info.getData1(), TASK_AUTO_DOMESTIC_TRADE, buffer.iNetwork, 0, bMarket, bConstruction, false, false);
+					}
+				}
+			}
+			// auto domestic trade - end
 		}
 		break;
 
@@ -3379,6 +3423,26 @@ bool CvDLLButtonPopup::launchYieldImportExportPopup(CvPopup* pPopup, CvPopupInfo
 	gDLL->getInterfaceIFace()->popupAddGenericButton(pPopup, gDLL->getText("TXT_KEY_POPUP_IMPORT_EXPORT_ALL").c_str(), NULL, 2);
 	// auto traderoute - end - Nightinggale
 
+	// auto domestic trade - start
+	gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_HEADER"));
+
+	gDLL->getInterfaceIFace()->popupStartHLayout(pPopup, 0);
+	gDLL->getInterfaceIFace()->popupCreateCheckBoxes(pPopup, 1, 2*NUM_YIELD_TYPES, WIDGET_GENERAL, POPUP_LAYOUT_TOP);
+	gDLL->getInterfaceIFace()->popupSetCheckBoxText(pPopup, 0, L"<font=1>" + gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_MARKET") + L"</font>", 2*NUM_YIELD_TYPES, gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_MARKET_HELP").getWithoutFormatting());
+	gDLL->getInterfaceIFace()->popupSetCheckBoxState(pPopup, 0, pCity->isAutoTradeMarket(), 2*NUM_YIELD_TYPES);
+	gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_MAINTAIN_FACTOR"));
+	gDLL->getInterfaceIFace()->popupCreateSpinBox(pPopup, 2*NUM_YIELD_TYPES, L"", pCity->getAutoTradeMaintainFactor(), 1, 100, 1);
+	gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_CAP_FACTOR"));
+	gDLL->getInterfaceIFace()->popupCreateSpinBox(pPopup, 2*NUM_YIELD_TYPES + 1, L"", pCity->getAutoTradeImportCapFactor(), 1, 100, 1);
+	gDLL->getInterfaceIFace()->popupEndLayout(pPopup);
+
+	gDLL->getInterfaceIFace()->popupStartHLayout(pPopup, 0);
+	gDLL->getInterfaceIFace()->popupCreateCheckBoxes(pPopup, 1, 2*NUM_YIELD_TYPES + 1, WIDGET_GENERAL, POPUP_LAYOUT_TOP);
+	gDLL->getInterfaceIFace()->popupSetCheckBoxText(pPopup, 0, L"<font=1>" + gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_CONSTRUCTION") + L"</font>", 2*NUM_YIELD_TYPES + 1, gDLL->getText("TXT_KEY_POPUP_AUTO_TRADE_CONSTRUCTION_HELP").getWithoutFormatting());
+	gDLL->getInterfaceIFace()->popupSetCheckBoxState(pPopup, 0, pCity->isAutoTradeConstruction(), 2*NUM_YIELD_TYPES + 1);
+	gDLL->getInterfaceIFace()->popupEndLayout(pPopup);
+	// auto domestic trade - end
+
 
 	for (YieldTypes eYield = FIRST_YIELD; eYield < NUM_YIELD_TYPES; ++eYield)
 	{
@@ -3403,7 +3467,7 @@ bool CvDLLButtonPopup::launchYieldImportExportPopup(CvPopup* pPopup, CvPopupInfo
 			gDLL->getInterfaceIFace()->popupCreateSpinBox(pPopup, eYield, L"", pCity->getImportsLimit(eYield), 10, 0xFFFF, 0);
 			gDLL->getInterfaceIFace()->popupCreateCheckBoxes(pPopup, 2, eYield, WIDGET_GENERAL, POPUP_LAYOUT_TOP);
 			gDLL->getInterfaceIFace()->popupSetCheckBoxText(pPopup, 0, L"<font=1>" + gDLL->getText("TXT_KEY_POPUP_IMPORT_IMPORT") + L"</font>", eYield, gDLL->getText("TXT_KEY_POPUP_IMPORT_IMPORT_HELP").getWithoutFormatting());
-			gDLL->getInterfaceIFace()->popupSetCheckBoxState(pPopup, 0, pCity->isImport(eYield), eYield);
+			gDLL->getInterfaceIFace()->popupSetCheckBoxState(pPopup, 0, pCity->isImportManual(eYield), eYield); // auto domestic trade: show the manual state
 			gDLL->getInterfaceIFace()->popupSetCheckBoxState(pPopup, 1, pCity->getImportsMaintain(eYield), eYield);
 			gDLL->getInterfaceIFace()->popupSetCheckBoxText(pPopup, 1, L"<font=1>" + gDLL->getText("TXT_KEY_POPUP_IMPORT_FEEDER") + L"</font>", eYield, gDLL->getText("TXT_KEY_POPUP_IMPORT_FEEDER_HELP").getWithoutFormatting());
 			gDLL->getInterfaceIFace()->popupEndLayout(pPopup);
@@ -3417,7 +3481,7 @@ bool CvDLLButtonPopup::launchYieldImportExportPopup(CvPopup* pPopup, CvPopupInfo
 			gDLL->getInterfaceIFace()->popupCreateSpinBox(pPopup, eExportYield, L"", pCity->getMaintainLevel(eYield), 10, 0xFFFF, 0);
 			gDLL->getInterfaceIFace()->popupCreateCheckBoxes(pPopup, 2, eExportYield, WIDGET_GENERAL, POPUP_LAYOUT_TOP);
 			gDLL->getInterfaceIFace()->popupSetCheckBoxText(pPopup, 0, L"<font=1>" + gDLL->getText("TXT_KEY_POPUP_IMPORT_EXPORT") + L"</font>", eExportYield, gDLL->getText("TXT_KEY_POPUP_IMPORT_EXPORT_HELP").getWithoutFormatting());
-			gDLL->getInterfaceIFace()->popupSetCheckBoxState(pPopup, 0, pCity->isExport(eYield), eExportYield);
+			gDLL->getInterfaceIFace()->popupSetCheckBoxState(pPopup, 0, pCity->isExportManual(eYield), eExportYield); // auto domestic trade: show the manual state
 			gDLL->getInterfaceIFace()->popupSetCheckBoxState(pPopup, 1, pCity->isAutoExport(eYield), eExportYield);
 			gDLL->getInterfaceIFace()->popupSetCheckBoxText(pPopup, 1, L"<font=1>" + gDLL->getText("TXT_KEY_POPUP_IMPORT_AUTO_EXPORT") + L"</font>", eExportYield, gDLL->getText("TXT_KEY_POPUP_IMPORT_AUTO_EXPORT_HELP").getWithoutFormatting());
 			gDLL->getInterfaceIFace()->popupEndLayout(pPopup);

@@ -424,4 +424,67 @@
 		<German>Keine KI-Kolonialmächte im Spiel. Es ist möglich, dass diese versehentlich deaktiviert wurden. "Offene" Player Slots werden im Multiplayer nicht automatisch gefüllt.</German>
 		<Russian>Европейские ИИ-игроки не обнаружены. Возможно, они были исключены по ошибке. "Открытые" слоты для игроков в мультиплеере не будут использоваться ИИ-игроками.</Russian>
 	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_POPUP_AUTO_TRADE_HEADER</Tag>
+		<English>Automatic trade (factors are multiplied with each good's current domestic demand):</English>
+		<French>Commerce automatique (les facteurs sont multipliés par la demande intérieure actuelle de chaque bien) :</French>
+		<German>Automatischer Handel (die Faktoren werden mit dem aktuellen Binnenmarkt-Bedarf jeder Ware multipliziert):</German>
+		<Italian>Commercio automatico (i fattori vengono moltiplicati per la domanda interna attuale di ogni merce):</Italian>
+		<Spanish>Comercio automático (los factores se multiplican por la demanda interna actual de cada mercancía):</Spanish>
+		<Russian>Автоматическая торговля (коэффициенты умножаются на текущий внутренний спрос на каждый товар):</Russian>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_POPUP_AUTO_TRADE_MARKET</Tag>
+		<English>Auto-manage domestic market goods</English>
+		<French>Gestion automatique des biens du marché intérieur</French>
+		<German>Binnenmarkt-Waren automatisch verwalten</German>
+		<Italian>Gestione automatica delle merci del mercato interno</Italian>
+		<Spanish>Gestión automática de las mercancías del mercado interno</Spanish>
+		<Russian>Автоуправление товарами внутреннего рынка</Russian>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_POPUP_AUTO_TRADE_MARKET_HELP</Tag>
+		<English>[COLOR_HIGHLIGHT_TEXT]Auto-manage domestic market goods[COLOR_REVERT][PARAGRAPH:2]Every good your population demands is imported and exported automatically:[NEWLINE]Maintain level = demand x reserve factor (build queue needs are added on top)[NEWLINE]Import limit = demand x limit factor[NEWLINE]Deliveries pause at the maintain level and resume at 75%. Surplus above the maintain level is exported.[NEWLINE]Setting a maintain level manually takes that good out of the automation.</English>
+		<French>[COLOR_HIGHLIGHT_TEXT]Gestion automatique des biens du marché intérieur[COLOR_REVERT][PARAGRAPH:2]Chaque bien demandé par votre population est importé et exporté automatiquement :[NEWLINE]Niveau de maintien = demande x facteur de réserve (les besoins de construction s'y ajoutent)[NEWLINE]Limite d'importation = demande x facteur de limite[NEWLINE]Les livraisons s'arrêtent au niveau de maintien et reprennent à 75%. Le surplus au-dessus du niveau de maintien est exporté.[NEWLINE]Définir un niveau de maintien manuellement retire ce bien de l'automatisation.</French>
+		<German>[COLOR_HIGHLIGHT_TEXT]Binnenmarkt-Waren automatisch verwalten[COLOR_REVERT][PARAGRAPH:2]Jede Ware, die deine Bevölkerung nachfragt, wird automatisch importiert und exportiert:[NEWLINE]Lagerbestand = Bedarf x Vorratsfaktor (Baukosten der Bauliste kommen hinzu)[NEWLINE]Importlimit = Bedarf x Limitfaktor[NEWLINE]Lieferungen pausieren beim Lagerbestand und starten wieder bei 75%. Überschuss oberhalb des Lagerbestands wird exportiert.[NEWLINE]Ein manuell gesetzter Lagerbestand nimmt die Ware von der Automatik aus.</German>
+		<Italian>[COLOR_HIGHLIGHT_TEXT]Gestione automatica delle merci del mercato interno[COLOR_REVERT][PARAGRAPH:2]Ogni merce richiesta dalla popolazione viene importata ed esportata automaticamente:[NEWLINE]Livello di mantenimento = domanda x fattore di riserva (più i costi di costruzione)[NEWLINE]Limite di importazione = domanda x fattore limite[NEWLINE]Le consegne si fermano al livello di mantenimento e riprendono al 75%. Il surplus sopra il livello viene esportato.[NEWLINE]Impostare manualmente un livello di mantenimento esclude quella merce dall'automazione.</Italian>
+		<Spanish>[COLOR_HIGHLIGHT_TEXT]Gestión automática de las mercancías del mercado interno[COLOR_REVERT][PARAGRAPH:2]Cada mercancía que demanda su población se importa y exporta automáticamente:[NEWLINE]Nivel de mantenimiento = demanda x factor de reserva (más los costes de construcción)[NEWLINE]Límite de importación = demanda x factor de límite[NEWLINE]Las entregas se detienen en el nivel de mantenimiento y se reanudan al 75%. El excedente por encima se exporta.[NEWLINE]Fijar un nivel de mantenimiento manualmente excluye esa mercancía de la automatización.</Spanish>
+		<Russian>[COLOR_HIGHLIGHT_TEXT]Автоуправление товарами внутреннего рынка[COLOR_REVERT][PARAGRAPH:2]Каждый товар, который требует ваше население, автоматически импортируется и экспортируется:[NEWLINE]Поддерживаемый уровень = спрос x коэффициент запаса (плюс потребности строительства)[NEWLINE]Лимит импорта = спрос x коэффициент лимита[NEWLINE]Поставки приостанавливаются на поддерживаемом уровне и возобновляются при 75%. Излишки сверх уровня экспортируются.[NEWLINE]Заданный вручную поддерживаемый уровень исключает товар из автоматизации.</Russian>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_POPUP_AUTO_TRADE_CONSTRUCTION</Tag>
+		<English>Auto-manage construction materials</English>
+		<French>Gestion automatique des matériaux de construction</French>
+		<German>Baumaterialien automatisch verwalten</German>
+		<Italian>Gestione automatica dei materiali da costruzione</Italian>
+		<Spanish>Gestión automática de los materiales de construcción</Spanish>
+		<Russian>Автоуправление строительными материалами</Russian>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_POPUP_AUTO_TRADE_CONSTRUCTION_HELP</Tag>
+		<English>[COLOR_HIGHLIGHT_TEXT]Auto-manage construction materials[COLOR_REVERT][PARAGRAPH:2]Clay, Stone, Tools, Silver and Gold are imported as required by the build queue; surplus is exported.[NEWLINE]Setting a maintain level manually takes that good out of the automation.</English>
+		<French>[COLOR_HIGHLIGHT_TEXT]Gestion automatique des matériaux de construction[COLOR_REVERT][PARAGRAPH:2]L'argile, la pierre, les outils, l'argent et l'or sont importés selon les besoins de la file de construction ; le surplus est exporté.[NEWLINE]Définir un niveau de maintien manuellement retire ce bien de l'automatisation.</French>
+		<German>[COLOR_HIGHLIGHT_TEXT]Baumaterialien automatisch verwalten[COLOR_REVERT][PARAGRAPH:2]Lehm, Stein, Werkzeuge, Silber und Gold werden nach Bedarf der Bauliste importiert; Überschuss wird exportiert.[NEWLINE]Ein manuell gesetzter Lagerbestand nimmt die Ware von der Automatik aus.</German>
+		<Italian>[COLOR_HIGHLIGHT_TEXT]Gestione automatica dei materiali da costruzione[COLOR_REVERT][PARAGRAPH:2]Argilla, pietra, attrezzi, argento e oro vengono importati secondo le necessità della coda di costruzione; il surplus viene esportato.[NEWLINE]Impostare manualmente un livello di mantenimento esclude quella merce dall'automazione.</Italian>
+		<Spanish>[COLOR_HIGHLIGHT_TEXT]Gestión automática de los materiales de construcción[COLOR_REVERT][PARAGRAPH:2]La arcilla, la piedra, las herramientas, la plata y el oro se importan según las necesidades de la cola de construcción; el excedente se exporta.[NEWLINE]Fijar un nivel de mantenimiento manualmente excluye esa mercancía de la automatización.</Spanish>
+		<Russian>[COLOR_HIGHLIGHT_TEXT]Автоуправление строительными материалами[COLOR_REVERT][PARAGRAPH:2]Глина, камень, инструменты, серебро и золото импортируются по потребностям очереди строительства; излишки экспортируются.[NEWLINE]Заданный вручную поддерживаемый уровень исключает товар из автоматизации.</Russian>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_POPUP_AUTO_TRADE_MAINTAIN_FACTOR</Tag>
+		<English>Reserve x</English>
+		<French>Réserve x</French>
+		<German>Vorrat x</German>
+		<Italian>Riserva x</Italian>
+		<Spanish>Reserva x</Spanish>
+		<Russian>Запас x</Russian>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_POPUP_AUTO_TRADE_CAP_FACTOR</Tag>
+		<English>Limit x</English>
+		<French>Limite x</French>
+		<German>Limit x</German>
+		<Italian>Limite x</Italian>
+		<Spanish>Límite x</Spanish>
+		<Russian>Лимит x</Russian>
+	</TEXT>
 </Civ4GameText>

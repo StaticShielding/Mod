@@ -42,6 +42,13 @@
 	const int defaultEducationThresholdMultiplier = 100 ;
 	const int defaultPopulationRank = -1;
 
+	// auto domestic trade - start
+	const bool defaultAutoTradeMarket = false;
+	const bool defaultAutoTradeConstruction = false;
+	const int defaultAutoTradeMaintainFactor = 5;
+	const int defaultAutoTradeImportCapFactor = 10;
+	// auto domestic trade - end
+
 	const bool defaultStirredUp = false; // R&R, ray , Stirring Up Natives
 	const bool defaultNeverLost = true;
 	const bool defaultBombarded = false;
@@ -182,6 +189,16 @@ enum SavegameVariableTypes
 	CitySave_Oppressometer,
 	CitySave_OppressometerGrowthModifier,
 
+	// auto domestic trade - start
+	CitySave_AutoTradeMarket,
+	CitySave_AutoTradeConstruction,
+	CitySave_AutoTradeMaintainFactor,
+	CitySave_AutoTradeImportCapFactor,
+	CitySave_AutoTradeYields,
+	CitySave_AutoMarketMaintain,
+	CitySave_AutoImportLimit,
+	// auto domestic trade - end
+
 	NUM_CITYSAVE_ENUM_VALUES,
 };
 
@@ -306,6 +323,16 @@ const char* getSavedEnumNameCity(SavegameVariableTypes eType)
 
 		case CitySave_Oppressometer: return "CitySave_Oppressometer";
 		case CitySave_OppressometerGrowthModifier: return "CitySave_OppressometerGrowthModifier";
+
+		// auto domestic trade - start
+		case CitySave_AutoTradeMarket: return "CitySave_AutoTradeMarket";
+		case CitySave_AutoTradeConstruction: return "CitySave_AutoTradeConstruction";
+		case CitySave_AutoTradeMaintainFactor: return "CitySave_AutoTradeMaintainFactor";
+		case CitySave_AutoTradeImportCapFactor: return "CitySave_AutoTradeImportCapFactor";
+		case CitySave_AutoTradeYields: return "CitySave_AutoTradeYields";
+		case CitySave_AutoMarketMaintain: return "CitySave_AutoMarketMaintain";
+		case CitySave_AutoImportLimit: return "CitySave_AutoImportLimit";
+		// auto domestic trade - end
 	}
 	FAssertMsg(0, "Missing case");
 	return "";
@@ -400,6 +427,16 @@ void CvCity::resetSavedData(int iID, PlayerTypes eOwner, Coordinates resetCoord,
 	m_em_bTradeAutoExport.reset();
 	m_em_bTradeStopAutoImport.reset();
 	m_em_iTradeMaxThreshold.reset();
+
+	// auto domestic trade - start
+	m_bAutoTradeMarket = defaultAutoTradeMarket;
+	m_bAutoTradeConstruction = defaultAutoTradeConstruction;
+	m_iAutoTradeMaintainFactor = defaultAutoTradeMaintainFactor;
+	m_iAutoTradeImportCapFactor = defaultAutoTradeImportCapFactor;
+	m_em_bAutoTradeYield.reset();
+	m_em_iAutoMarketMaintain.reset();
+	m_em_iAutoImportLimit.reset();
+	// auto domestic trade - end
 
 	m_eMissionaryPlayer = defaultMissionaryPlayer;
 	m_eTradePostPlayer = defaultTradePostPlayer; // WTP, ray, Native Trade Posts - START
@@ -592,6 +629,16 @@ void CvCity::read(CvSavegameReader reader)
 
 		case CitySave_Oppressometer                              : reader.Discard<int>()                                    ; break;
 		case CitySave_OppressometerGrowthModifier                : reader.Discard<int>()                                    ; break;
+
+		// auto domestic trade - start
+		case CitySave_AutoTradeMarket                            : reader.Read(m_bAutoTradeMarket)                          ; break;
+		case CitySave_AutoTradeConstruction                      : reader.Read(m_bAutoTradeConstruction)                    ; break;
+		case CitySave_AutoTradeMaintainFactor                    : reader.Read(m_iAutoTradeMaintainFactor)                  ; break;
+		case CitySave_AutoTradeImportCapFactor                   : reader.Read(m_iAutoTradeImportCapFactor)                 ; break;
+		case CitySave_AutoTradeYields                            : reader.Read(m_em_bAutoTradeYield)                        ; break;
+		case CitySave_AutoMarketMaintain                         : reader.Read(m_em_iAutoMarketMaintain)                    ; break;
+		case CitySave_AutoImportLimit                            : reader.Read(m_em_iAutoImportLimit)                       ; break;
+		// auto domestic trade - end
 		}
 	}
 
@@ -614,6 +661,9 @@ void CvCity::read(CvSavegameReader reader)
 	}
 
 	UpdateBuildingAffectedCache(); // building affected cache - Nightinggale
+	// auto domestic trade: the automation value caches are saved (recomputing them here would
+	// read incomplete state, as city plot units load after cities), so setAutoThresholdCache()
+	// below reproduces the exact pre-save thresholds from the loaded values.
 	this->setAutoThresholdCache(); // transport feeder - Nightinggale
 	cache_storageLossTradeValues_usingRawData(); //caching storage loss trade values
 
@@ -696,6 +746,16 @@ void CvCity::write(CvSavegameWriter writer)
  	writer.Write(CitySave_tradeImportsMaintain, m_em_bTradeImportsMaintain);
 	writer.Write(CitySave_tradeStopAutoImport, m_em_bTradeStopAutoImport);
 	writer.Write(CitySave_tradeMaxThreshold, m_em_iTradeMaxThreshold);
+
+	// auto domestic trade - start
+	writer.Write(CitySave_AutoTradeMarket, m_bAutoTradeMarket, defaultAutoTradeMarket);
+	writer.Write(CitySave_AutoTradeConstruction, m_bAutoTradeConstruction, defaultAutoTradeConstruction);
+	writer.Write(CitySave_AutoTradeMaintainFactor, m_iAutoTradeMaintainFactor, defaultAutoTradeMaintainFactor);
+	writer.Write(CitySave_AutoTradeImportCapFactor, m_iAutoTradeImportCapFactor, defaultAutoTradeImportCapFactor);
+	writer.Write(CitySave_AutoTradeYields, m_em_bAutoTradeYield);
+	writer.Write(CitySave_AutoMarketMaintain, m_em_iAutoMarketMaintain);
+	writer.Write(CitySave_AutoImportLimit, m_em_iAutoImportLimit);
+	// auto domestic trade - end
 
 	writer.Write(CitySave_MissionaryPlayer, m_eMissionaryPlayer, defaultMissionaryPlayer);
 	writer.Write(CitySave_TradePostPlayer, m_eTradePostPlayer, defaultTradePostPlayer); // WTP, ray, Native Trade Posts - START

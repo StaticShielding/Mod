@@ -7209,7 +7209,10 @@ bool CvUnitAI::AI_travelToPort(int iMinPercent, int iMaxPath)
 							{
 								if (kOwner.AI_isYieldForSale(eYield))
 								{
-									const int iAvailable = std::max(0, pLoopCity->getYieldStored(eYield) - pLoopCity->getMaintainLevel(eYield));
+									// auto domestic trade: use the auto threshold so the automation's market
+									// reserve (which lives outside the manual maintain level) is not counted
+									// as available for sale in Europe
+									const int iAvailable = std::max(0, pLoopCity->getYieldStored(eYield) - pLoopCity->getAutoMaintainThreshold(eYield));
 									if (iAvailable >= ((GC.getGameINLINE().getCargoYieldCapacity() * iMinPercent) / 100))
 									{
 										const int iYieldValue = iAvailable * kEuropePlayer.getYieldBuyPrice(eYield);
@@ -7466,7 +7469,9 @@ CvPlot* CvUnitAI::AI_bestDestinationPlot(bool bIgnoreDanger) const
 						const YieldTypes eYield = pLoopUnit->getYield();
 						if (NO_YIELD != eYield)
 						{
-							iTempValue += 10 + 3 * std::max(0, pCity->getMaintainLevel(pLoopUnit->getYield()) - pCity->getYieldStored(pLoopUnit->getYield()));
+							// auto domestic trade: the auto threshold includes the manual maintain level,
+							// the build queue needs and the automation's market reserve
+							iTempValue += 10 + 3 * std::max(0, pCity->getAutoMaintainThreshold(pLoopUnit->getYield()) - pCity->getYieldStored(pLoopUnit->getYield()));
 							iTempValue += pCity->getMaxYieldCapacity() - pCity->getYieldStored(pLoopUnit->getYield());
 						}
 						else
@@ -15802,7 +15807,9 @@ bool CvUnitAI::AI_yieldDestination(int iMaxPath)
 			int iPathTurns;
 			if (pTransportUnit->generatePath(pLoopPlot, 0, true, &iPathTurns, iMaxPath))
 			{
-				int iValue = 10 + 3 * std::max(0, pCity->getMaintainLevel(getYield()) - pCity->getYieldStored(getYield()));
+				// auto domestic trade: the auto threshold includes the manual maintain level,
+				// the build queue needs and the automation's market reserve
+				int iValue = 10 + 3 * std::max(0, pCity->getAutoMaintainThreshold(getYield()) - pCity->getYieldStored(getYield()));
 				iValue += pCity->getMaxYieldCapacity() - pCity->getTotalYieldStored();
 				iValue = iValue / (iPathTurns + 3);
 

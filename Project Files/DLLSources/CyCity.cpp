@@ -1613,6 +1613,18 @@ int CyCity::getAutoMaintainThreshold(int /*YieldTypes*/ eYield) const
 }
 // transport feeder - end - Nightinggale
 
+// auto domestic trade - start
+bool CyCity::isAutoTradeYield(int /*YieldTypes*/ eYield) const
+{
+	return m_pCity ? m_pCity->isAutoTradeYield((YieldTypes) eYield) : false;
+}
+
+int CyCity::getEffectiveImportsLimit(int /*YieldTypes*/ eYield) const
+{
+	return m_pCity ? m_pCity->getEffectiveImportsLimit((YieldTypes) eYield) : 0;
+}
+// auto domestic trade - end
+
 python::tuple CyCity::isOrderWaitingForYield(int /*YieldTypes*/ eYield)
 {
 	if (m_pCity)

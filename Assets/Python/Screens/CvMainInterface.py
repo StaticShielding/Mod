@@ -1903,12 +1903,14 @@ class CvMainInterface:
 						iImportRow = screen.appendTableRow("ImportTradeRouteText")
 						szImportText = u"<font=3>%c %s</font>" % (gc.getYieldInfo(iYield).getChar(), gc.getYieldInfo(iYield).getDescription())
 						# R&R mod, vetiarvind, max yield import limit - start
-						if pHeadSelectedCity.getImportsLimit(iYield) > 0:
-							szImportText += " (%s %d)" % (localText.getText("TXT_KEY_TRADE_ROUTE_LIMIT", ()), pHeadSelectedCity.getImportsLimit(iYield))
+						# auto domestic trade: show the effective limit (manual value if set, else computed)
+						if pHeadSelectedCity.getEffectiveImportsLimit(iYield) > 0:
+							szImportText += " (%s %d)" % (localText.getText("TXT_KEY_TRADE_ROUTE_LIMIT", ()), pHeadSelectedCity.getEffectiveImportsLimit(iYield))
 						# R&R mod, vetiarvind, max yield import limit - end
 						# transport feeder - start - Nightinggale
 						# turn text green or red for feeder serviced yields
-						if (pHeadSelectedCity.isImportFeeder(iYield)):
+						# auto domestic trade: automated yields get the same feedback as feeder yields
+						if (pHeadSelectedCity.isImportFeeder(iYield) or pHeadSelectedCity.isAutoTradeYield(iYield)):
 							if (pHeadSelectedCity.isAutoImportStopped(iYield)):
 								szImportText = localText.getText("TXT_KEY_COLOR_NEGATIVE", ()) + szImportText
 							else:

@@ -10957,7 +10957,7 @@ int CvPlayer::getCultureHistory(int iTurn) const
 }
 
 
-int CvPlayer::addTradeRoute(const IDInfo& kSource, const IDInfo& kDestination, YieldTypes eYield)
+int CvPlayer::addTradeRoute(const IDInfo& kSource, const IDInfo& kDestination, YieldTypes eYield, bool bForceManualFlags)
 {
 	FAssert(eYield != NO_YIELD);
 
@@ -10991,8 +10991,15 @@ int CvPlayer::addTradeRoute(const IDInfo& kSource, const IDInfo& kDestination, Y
 
 	CvTradeRoute* pTradeRoute = m_tradeRoutes.addNew();
 	pTradeRoute->init(kSource, kDestination, eYield);
-	pSourceCity->addExport(eYield, false);
-	if (pDestinationCity != NULL)
+	// auto domestic trade: hand-created routes (Python advisor etc.) force the manual flags on
+	// like they always did, so the route survives when the automation is later switched off.
+	// The automation's pairing loops pass bForceManualFlags == false so an automated endpoint's
+	// manual checkbox is not set as a side effect of the automation's own route creation.
+	if (bForceManualFlags || !pSourceCity->isExport(eYield))
+	{
+		pSourceCity->addExport(eYield, false);
+	}
+	if (pDestinationCity != NULL && (bForceManualFlags || !pDestinationCity->isImport(eYield)))
 	{
 		pDestinationCity->addImport(eYield, false);
 	}
@@ -11032,7 +11039,7 @@ bool CvPlayer::editTradeRoute(int iId, const IDInfo& kSource, const IDInfo& kDes
 }
 
 
-bool CvPlayer::removeTradeRoute(int iId, bool bRemoveImport) // auto traderoute - Nightinggale
+bool CvPlayer::removeTradeRoute(int iId, bool bRemoveImport, bool bUpdateSourceExports) // auto traderoute - Nightinggale
 {
 	CvTradeRoute* pTradeRoute = getTradeRoute(iId);
 	FAssert(pTradeRoute != NULL);
@@ -11054,7 +11061,10 @@ bool CvPlayer::removeTradeRoute(int iId, bool bRemoveImport) // auto traderoute 
 		return false;
 	}
 
-	if (pSourceCity != NULL)
+	// auto domestic trade: bUpdateSourceExports is false when the automation retires its own
+	// routes, so a partner city's manually checked export box is not cleared just because its
+	// last destination stopped importing (the flag stays and the link recreates automatically)
+	if (pSourceCity != NULL && bUpdateSourceExports)
 	{
 		pSourceCity->updateExports();
 	}
@@ -11113,7 +11123,9 @@ void CvPlayer::validateTradeRoutes()
 					{
 						// TAC - AI Economy - koma13 - START
 						//if (pLoopCity->isExport(eYield))
-						if (pLoopCity->isExport(eYield) && pLoopCity->isBestPortCity())
+						// auto domestic trade: only manually exported yields get Europe routes,
+						// the automation trades between colonies only
+						if (pLoopCity->isExportManual(eYield) && pLoopCity->isBestPortCity())
 						// TAC - AI Economy - koma13 - END
 						{
 							addTradeRoute(pLoopCity->getIDInfo(), IDInfo(getID(), CvTradeRoute::EUROPE_CITY_ID), eYield);

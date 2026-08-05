@@ -131,6 +131,11 @@ void CyCityPythonInterface5(python::class_<CyCity>& x)
 		.def("getAutoMaintainThreshold", &CyCity::getAutoMaintainThreshold, "int getAutoMaintainThreshold(int /*YieldTypes*/ eYield) const")
 		// transport feeder - end - Nightinggale
 
+		// auto domestic trade - start
+		.def("isAutoTradeYield", &CyCity::isAutoTradeYield, "bool isAutoTradeYield(int /*YieldTypes*/ eYield) const")
+		.def("getEffectiveImportsLimit", &CyCity::getEffectiveImportsLimit, "int getEffectiveImportsLimit(int /*YieldTypes*/ eYield) const")
+		// auto domestic trade - end
+
 		.def("isOrderWaitingForYield", &CyCity::isOrderWaitingForYield, "python::tuple isOrderWaitingForYield(int /*YieldTypes*/ eYield)")
 		.def("getCenterPlotTerrainType", &CyCity::getCenterPlotTerrainType, "int /*TerrainTypes*/ getCenterPlotTerrainType()")// WTP, ray, Center Plot specific Backgrounds - Start
 		;

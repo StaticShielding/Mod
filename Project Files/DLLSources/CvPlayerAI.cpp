@@ -9879,7 +9879,8 @@ int CvPlayerAI::AI_transferYieldValue(const IDInfo target, YieldTypes eYield, in
 			}
 
 			// transport feeder - start - Nightinggale
-			if (pCity->getImportsMaintain(eYield))
+			// auto domestic trade: automated yields behave like feeder destinations
+			if (pCity->getImportsMaintain(eYield) || pCity->isAutoTradeYield(eYield))
 			{
 				iValue *= 2;
 			}

@@ -1016,6 +1016,20 @@ bool CvSelectionGroupAI::AI_tradeRoutes()
 			CvCity* pSourceCity = ::getCity(pRoute->getSourceCity());
 			if (pSourceCity != NULL)
 			{
+				// auto domestic trade: honor the automation's stop latch for manually assigned
+				// routes too, otherwise two automated cities can ping-pong the same good forever.
+				// Only automated yields are skipped here so the manual feeder behaviour of
+				// hand-assigned routes stays exactly as before.
+				{
+					CvCity* pDestinationCity = ::getCity(pRoute->getDestinationCity());
+					if (pDestinationCity != NULL
+						&& pDestinationCity->isAutoTradeYield(pRoute->getYield())
+						&& pDestinationCity->isAutoImportStopped(pRoute->getYield()))
+					{
+						continue;
+					}
+				}
+
 				const DomainTypes domainType = getDomainType();
 
 				CvArea* pSourceWaterArea = pSourceCity->waterArea();
@@ -1328,7 +1342,7 @@ bool CvSelectionGroupAI::AI_tradeRoutes()
 
 					// R&R mod, vetiarvind, max yield import limit - start
 					int iOriginalAmount = iAmount;
-					const bool bDestinationHasImportLimit = pDestinationCity != NULL && pDestinationCity->getImportsLimit(eYield) > 0;
+					const bool bDestinationHasImportLimit = pDestinationCity != NULL && pDestinationCity->getEffectiveImportsLimit(eYield) > 0; // auto domestic trade
 					if (bDestinationHasImportLimit)
 					{
 						int turnsToReach = 0;
@@ -1565,7 +1579,7 @@ int CvSelectionGroupAI::estimateYieldsToLoad(const CvCity* pDestinationCity, int
 
 void CvSelectionGroupAI::unloadToCity(CvCity* pCity, CvUnit* unit, UnloadMode um)
 {
-	if (um == UnloadMode::NoForce && pCity->getImportsLimit(unit->getYield()) > 0)
+	if (um == UnloadMode::NoForce && pCity->getEffectiveImportsLimit(unit->getYield()) > 0) // auto domestic trade
 	{
 		const int totalStored = unit->getYieldStored();
 		const int toUnload = estimateYieldsToLoad(pCity, totalStored, unit->getYield(), 0, 0);

@@ -783,6 +783,20 @@ public:
 	void setImportsLimit(YieldTypes eYield, int iValue);
 	int getImportsLimit(YieldTypes eYield) const;
 	// R&R mod, vetiarvind, max yield import limit - End
+	// auto domestic trade - start
+	// raw checkbox state without the automation overlay (popup and savegame use these,
+	// while isImport()/isExport() return the effective state including the automation)
+	bool isImportManual(YieldTypes eYield) const;
+	bool isExportManual(YieldTypes eYield) const;
+	bool isAutoTradeMarket() const;
+	bool isAutoTradeConstruction() const;
+	int getAutoTradeMaintainFactor() const;
+	int getAutoTradeImportCapFactor() const;
+	bool isAutoTradeYield(YieldTypes eYield) const;
+	// import limit as seen by transports: manual value if set, otherwise the computed one
+	int getEffectiveImportsLimit(YieldTypes eYield) const;
+	static bool isConstructionYield(YieldTypes eYield);
+	// auto domestic trade - end
 	// R&R, ray, finishing Custom House Screen START
 	void setCustomHouseSellThreshold(YieldTypes eYield, int iThreshold);
 	int getCustomHouseSellThreshold(YieldTypes eYield) const;
@@ -1033,6 +1047,31 @@ protected:
 
 	// auto traderoute - end - Nightinggale
 
+	// auto domestic trade - start
+	// WARNING: setAutoTradeSettings() and updateAutoTradeYields() are only allowed to be called
+	// by doTask() or other code running in sync on all computers in MP or they will cause desyncs
+	void setAutoTradeSettings(bool bMarket, bool bConstruction, int iMaintainFactor, int iImportCapFactor);
+	void updateAutoTradeYields();
+	void updateAutoTradeCaches(); // recomputes the automation value caches from the current demand
+	bool calculateAutoTradeYield(YieldTypes eYield, int iDemand) const;
+	void createImportRoutes(YieldTypes eYield);
+	void destroyImportRoutes(YieldTypes eYield, bool bReconcileExporters);
+	void createExportRoutes(YieldTypes eYield, bool bIncludeEurope);
+	void destroyExportRoutes(YieldTypes eYield);
+	void createEuropeExportRoutes(YieldTypes eYield);
+	void destroyEuropeExportRoutes(YieldTypes eYield);
+
+	bool m_bAutoTradeMarket;
+	bool m_bAutoTradeConstruction;
+	int m_iAutoTradeMaintainFactor;
+	int m_iAutoTradeImportCapFactor;
+	EnumMap<YieldTypes,bool> m_em_bAutoTradeYield; // yields currently governed by the automation
+	// both value caches are SAVED: recomputing them on load would read incomplete state
+	// (city plot units load after cities) and desync a resynced client from the host
+	EnumMap<YieldTypes,int> m_em_iAutoMarketMaintain; // market reserve added to the auto threshold
+	EnumMap<YieldTypes,int> m_em_iAutoImportLimit; // demand x cap factor for automated market yields
+	// auto domestic trade - end
+
 public:
 	int getMarketModifier() const { return m_iCacheMarketModifier; }
 	const YieldCargoArray<int>& getBuildingYieldDemands() const { return m_ja_iBuildingYieldDemands; }
@@ -1109,4 +1148,61 @@ inline int CvCity::getProductionNeeded(YieldTypes eYield) const
 	return m_em_iProductionNeeded.get(eYield);
 }
 // transport feeder - end - Nightinggale
+
+// auto domestic trade - start
+inline bool CvCity::isImportManual(YieldTypes eYield) const
+{
+	return m_em_bTradeImports.get(eYield);
+}
+
+inline bool CvCity::isExportManual(YieldTypes eYield) const
+{
+	return m_em_bTradeExports.get(eYield);
+}
+
+inline bool CvCity::isAutoTradeMarket() const
+{
+	return m_bAutoTradeMarket;
+}
+
+inline bool CvCity::isAutoTradeConstruction() const
+{
+	return m_bAutoTradeConstruction;
+}
+
+inline int CvCity::getAutoTradeMaintainFactor() const
+{
+	return m_iAutoTradeMaintainFactor;
+}
+
+inline int CvCity::getAutoTradeImportCapFactor() const
+{
+	return m_iAutoTradeImportCapFactor;
+}
+
+inline bool CvCity::isAutoTradeYield(YieldTypes eYield) const
+{
+	return m_em_bAutoTradeYield.get(eYield);
+}
+
+inline int CvCity::getEffectiveImportsLimit(YieldTypes eYield) const
+{
+	const int iManualLimit = m_em_iTradeMaxThreshold.get(eYield);
+	if (iManualLimit != 0 || !m_em_bAutoTradeYield.get(eYield))
+	{
+		// a manually set limit always wins; 0 on an unmanaged yield keeps meaning "no limit"
+		return iManualLimit;
+	}
+	const int iAutoLimit = m_em_iAutoImportLimit.get(eYield);
+	if (iAutoLimit == 0)
+	{
+		// automated without market demand (construction material): no computed limit,
+		// the feeder stop latch protects the city from overfilling
+		return 0;
+	}
+	// never let the cap strangle the maintain target (which includes the build queue needs)
+	// note: (std::max) parenthesized to dodge the windows.h max macro in this header context
+	return (std::max)(iAutoLimit, getAutoMaintainThreshold(eYield));
+}
+// auto domestic trade - end
 #endif

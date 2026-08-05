@@ -337,6 +337,11 @@ void CvCity::uninit()
 	// transport feeder - start - Nightinggale
 	m_em_bTradeImportsMaintain.reset();
 	// transport feeder - end - Nightinggale
+	// auto domestic trade - start
+	m_em_bAutoTradeYield.reset();
+	m_em_iAutoMarketMaintain.reset();
+	m_em_iAutoImportLimit.reset();
+	// auto domestic trade - end
 }
 
 // FUNCTION: reset()
@@ -670,6 +675,15 @@ void CvCity::doTurn()
 	}
 	// Fixing stuck units in colonies - Nightinggale - End
 
+	// auto domestic trade - start
+	// re-evaluate the automated yields once per turn: domestic demand changes with population,
+	// buildings and events (all handled earlier in doTurn), so runs after doYields()/doProduction()
+	if (m_bAutoTradeMarket || m_bAutoTradeConstruction)
+	{
+		updateAutoTradeYields();
+	}
+	// auto domestic trade - end
+
 	// ONEVENT - Do turn
 	gDLL->getEventReporterIFace()->cityDoTurn(this, getOwnerINLINE());
 
@@ -891,11 +905,27 @@ void CvCity::doTask(TaskTypes eTask, int iData1, int iData2, bool bOption, bool 
 		break;
 
 	case TASK_YIELD_LEVEL:
-		setMaintainLevel((YieldTypes) iData1, iData2);
+		{
+			// auto domestic trade: a manually set maintain level takes the yield out of the
+			// automation; only a 0 <-> non-zero transition changes the membership, so the
+			// (expensive) recompute is skipped for all other maintain level changes
+			const bool bHadManualMaintain = getMaintainLevel((YieldTypes) iData1) != 0;
+			setMaintainLevel((YieldTypes) iData1, iData2);
+			if ((m_bAutoTradeMarket || m_bAutoTradeConstruction)
+				&& (getMaintainLevel((YieldTypes) iData1) != 0) != bHadManualMaintain)
+			{
+				updateAutoTradeYields();
+			}
+		}
 		break;
 
 	// transport feeder - start - Nightinggale
 	case TASK_YIELD_TRADEROUTE:
+	{
+		// auto domestic trade: see TASK_YIELD_LEVEL - only a 0 <-> non-zero maintain level
+		// transition changes the automation membership
+		const bool bHadManualMaintain = getMaintainLevel((YieldTypes) iData1) != 0;
+
 		setAutoExport((YieldTypes)iData1, bCtrl); // auto traderoute - Nightinggale
 
 		// change all traderoute settings for a single yield in one go as setImportsMaintain() needs to be called after updating the other settings
@@ -935,7 +965,15 @@ void CvCity::doTask(TaskTypes eTask, int iData1, int iData2, bool bOption, bool 
 			removeImport((YieldTypes) iData1);
 		}
 		doAutoExport((YieldTypes) iData1); // auto traderoute - Nightinggale
+		// auto domestic trade - start
+		if ((m_bAutoTradeMarket || m_bAutoTradeConstruction)
+			&& (getMaintainLevel((YieldTypes) iData1) != 0) != bHadManualMaintain)
+		{
+			updateAutoTradeYields();
+		}
+		// auto domestic trade - end
 		break;
+	}
 	// transport feeder - end - Nightinggale
 
 	// auto traderoute - start - Nightinggale
@@ -943,6 +981,16 @@ void CvCity::doTask(TaskTypes eTask, int iData1, int iData2, bool bOption, bool 
 		handleAutoTraderouteSetup(bOption, bAlt, bShift);
 		break;
 	// auto traderoute - end - Nightinggale
+
+	// auto domestic trade - start
+	case TASK_AUTO_DOMESTIC_TRADE:
+		{
+			// see CvDLLButtonPopup::OnOkClicked() for the packing of the two factors
+			NetworkDataAutoDomesticInts buffer(iData1);
+			setAutoTradeSettings(bOption, bAlt, buffer.iMaintainFactor, buffer.iImportCapFactor);
+		}
+		break;
+	// auto domestic trade - end
 
 	case TASK_CLEAR_SPECIALTY:
 		{
@@ -12028,7 +12076,8 @@ int CvCity::getSpecialistTuition(UnitTypes eUnit) const
 bool CvCity::isExport(YieldTypes eYield) const
 {
 	// traderoute just-in-time - start - Nightinggale
-	return m_em_bTradeExports.get(eYield);
+	// auto domestic trade: effective state includes the automation (isExportManual() is the raw checkbox)
+	return m_em_bTradeExports.get(eYield) || m_em_bAutoTradeYield.get(eYield);
 	// traderoute just-in-time - end - Nightinggale
 }
 
@@ -12040,42 +12089,20 @@ void CvCity::addExport(YieldTypes eYield, bool bUpdateRoutes)
 		return;
 	}
 
+	// auto domestic trade: if the automation already exports this yield, the routes exist
+	const bool bWasEffectiveExport = isExport(eYield);
 	m_em_bTradeExports.set(eYield, true);
 	// traderoute just-in-time - end - Nightinggale
 	if (bUpdateRoutes)
 	{
-		for (int iRoutePlayer = 0; iRoutePlayer < MAX_PLAYERS; ++iRoutePlayer)
+		if (!bWasEffectiveExport)
 		{
-			CvPlayer& kRoutePlayer = GET_PLAYER((PlayerTypes) iRoutePlayer);
-			if (kRoutePlayer.isAlive() && kRoutePlayer.canLoadYield(getOwnerINLINE()))
-			{
-				for (int iCityPlayer = 0; iCityPlayer < MAX_PLAYERS; ++iCityPlayer)
-				{
-					CvPlayer& kCityPlayer = GET_PLAYER((PlayerTypes) iCityPlayer);
-					if (kCityPlayer.isAlive() && kRoutePlayer.canUnloadYield((PlayerTypes) iCityPlayer))
-					{
-						int iLoop;
-						for (CvCity* pLoopCity = kCityPlayer.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kCityPlayer.nextCity(&iLoop))
-						{
-							if (pLoopCity->isImport(eYield))
-							{
-								kRoutePlayer.addTradeRoute(getIDInfo(), pLoopCity->getIDInfo(), eYield);
-							}
-						}
-					}
-				}
-
-				if (kRoutePlayer.isYieldEuropeTradable(eYield))
-				{
-					// TAC - AI Economy - koma13 - START
-					//if (isHuman())
-					if (isHuman() || isBestPortCity())
-					// TAC - AI Economy - koma13 - END
-					{
-						kRoutePlayer.addTradeRoute(getIDInfo(), IDInfo((PlayerTypes) iRoutePlayer, CvTradeRoute::EUROPE_CITY_ID), eYield);
-					}
-				}
-			}
+			createExportRoutes(eYield, true);
+		}
+		else
+		{
+			// the automation only created the domestic routes; a manual export also sells to Europe
+			createEuropeExportRoutes(eYield);
 		}
 	}
 
@@ -12084,6 +12111,93 @@ void CvCity::addExport(YieldTypes eYield, bool bUpdateRoutes)
 		gDLL->getInterfaceIFace()->setDirty(SelectionButtons_DIRTY_BIT, true);
 		gDLL->getInterfaceIFace()->setDirty(Domestic_Advisor_DIRTY_BIT, true);
 		gDLL->getInterfaceIFace()->setDirty(TradeRoutesAdvisor_DIRTY_BIT, true);	// TAC - Trade Routes Advisor - koma13
+	}
+}
+
+// auto domestic trade: route creation extracted from addExport() so the automation can
+// create routes without touching the manual export checkbox state.
+// bIncludeEurope is false for automation-created exports: the automation only trades
+// between colonies, while a manually checked export also sells to Europe (as before).
+void CvCity::createExportRoutes(YieldTypes eYield, bool bIncludeEurope)
+{
+	for (int iRoutePlayer = 0; iRoutePlayer < MAX_PLAYERS; ++iRoutePlayer)
+	{
+		CvPlayer& kRoutePlayer = GET_PLAYER((PlayerTypes) iRoutePlayer);
+		if (kRoutePlayer.isAlive() && kRoutePlayer.canLoadYield(getOwnerINLINE()))
+		{
+			for (int iCityPlayer = 0; iCityPlayer < MAX_PLAYERS; ++iCityPlayer)
+			{
+				CvPlayer& kCityPlayer = GET_PLAYER((PlayerTypes) iCityPlayer);
+				if (kCityPlayer.isAlive() && kRoutePlayer.canUnloadYield((PlayerTypes) iCityPlayer))
+				{
+					int iLoop;
+					for (CvCity* pLoopCity = kCityPlayer.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kCityPlayer.nextCity(&iLoop))
+					{
+						if (pLoopCity->isImport(eYield))
+						{
+							kRoutePlayer.addTradeRoute(getIDInfo(), pLoopCity->getIDInfo(), eYield, false);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if (bIncludeEurope)
+	{
+		createEuropeExportRoutes(eYield);
+	}
+}
+
+// auto domestic trade: the Europe part of the old addExport() route creation
+void CvCity::createEuropeExportRoutes(YieldTypes eYield)
+{
+	for (int iRoutePlayer = 0; iRoutePlayer < MAX_PLAYERS; ++iRoutePlayer)
+	{
+		CvPlayer& kRoutePlayer = GET_PLAYER((PlayerTypes) iRoutePlayer);
+		if (kRoutePlayer.isAlive() && kRoutePlayer.canLoadYield(getOwnerINLINE()))
+		{
+			if (kRoutePlayer.isYieldEuropeTradable(eYield))
+			{
+				// TAC - AI Economy - koma13 - START
+				//if (isHuman())
+				if (isHuman() || isBestPortCity())
+				// TAC - AI Economy - koma13 - END
+				{
+					kRoutePlayer.addTradeRoute(getIDInfo(), IDInfo((PlayerTypes) iRoutePlayer, CvTradeRoute::EUROPE_CITY_ID), eYield, false);
+				}
+			}
+		}
+	}
+}
+
+// auto domestic trade: removes only this city's Europe export routes for the yield
+// (used when the manual export checkbox goes off while the automation keeps the domestic routes)
+void CvCity::destroyEuropeExportRoutes(YieldTypes eYield)
+{
+	for (int iPlayer = 0; iPlayer < MAX_PLAYERS; ++iPlayer)
+	{
+		CvPlayer& kPlayer = GET_PLAYER((PlayerTypes) iPlayer);
+		if (kPlayer.isAlive())
+		{
+			std::vector<int> aiRouteIds;
+			std::vector<CvTradeRoute*> aiRoutes;
+			kPlayer.getTradeRoutes(aiRoutes);
+			for (uint i = 0; i < aiRoutes.size(); ++i)
+			{
+				CvTradeRoute* pRoute = aiRoutes[i];
+				if (pRoute != NULL && pRoute->getSourceCity() == getIDInfo() && pRoute->getYield() == eYield
+					&& pRoute->getDestinationCity().iID == CvTradeRoute::EUROPE_CITY_ID)
+				{
+					aiRouteIds.push_back(pRoute->getID());
+				}
+			}
+
+			for (uint i = 0; i < aiRouteIds.size(); ++i)
+			{
+				kPlayer.removeTradeRoute(aiRouteIds[i]);
+			}
+		}
 	}
 }
 
@@ -12097,30 +12211,17 @@ void CvCity::removeExport(YieldTypes eYield, bool bUpdateRoutes)
 
 	m_em_bTradeExports.set(eYield, false);
 	// traderoute just-in-time - end - Nightinggale
+	// auto domestic trade: keep the domestic routes alive if the automation still exports
+	// this yield, but drop the Europe routes (those belong to the manual export semantics)
 	if (bUpdateRoutes)
 	{
-		for (int iPlayer = 0; iPlayer < MAX_PLAYERS; ++iPlayer)
+		if (!isExport(eYield))
 		{
-			CvPlayer& kPlayer = GET_PLAYER((PlayerTypes) iPlayer);
-			if (kPlayer.isAlive())
-			{
-				std::vector<int> aiRouteIds;
-				std::vector<CvTradeRoute*> aiRoutes;
-				kPlayer.getTradeRoutes(aiRoutes);
-				for (uint i = 0; i < aiRoutes.size(); ++i)
-				{
-					CvTradeRoute* pRoute = aiRoutes[i];
-					if (pRoute != NULL && pRoute->getSourceCity() == getIDInfo() && pRoute->getYield() == eYield)
-					{
-						aiRouteIds.push_back(pRoute->getID());
-					}
-				}
-
-				for (uint i = 0; i < aiRouteIds.size(); ++i)
-				{
-					kPlayer.removeTradeRoute(aiRouteIds[i]);
-				}
-			}
+			destroyExportRoutes(eYield);
+		}
+		else
+		{
+			destroyEuropeExportRoutes(eYield);
 		}
 	}
 
@@ -12128,6 +12229,34 @@ void CvCity::removeExport(YieldTypes eYield, bool bUpdateRoutes)
 	{
 		gDLL->getInterfaceIFace()->setDirty(SelectionButtons_DIRTY_BIT, true);
 		gDLL->getInterfaceIFace()->setDirty(Domestic_Advisor_DIRTY_BIT, true);
+	}
+}
+
+// auto domestic trade: route removal extracted from removeExport()
+void CvCity::destroyExportRoutes(YieldTypes eYield)
+{
+	for (int iPlayer = 0; iPlayer < MAX_PLAYERS; ++iPlayer)
+	{
+		CvPlayer& kPlayer = GET_PLAYER((PlayerTypes) iPlayer);
+		if (kPlayer.isAlive())
+		{
+			std::vector<int> aiRouteIds;
+			std::vector<CvTradeRoute*> aiRoutes;
+			kPlayer.getTradeRoutes(aiRoutes);
+			for (uint i = 0; i < aiRoutes.size(); ++i)
+			{
+				CvTradeRoute* pRoute = aiRoutes[i];
+				if (pRoute != NULL && pRoute->getSourceCity() == getIDInfo() && pRoute->getYield() == eYield)
+				{
+					aiRouteIds.push_back(pRoute->getID());
+				}
+			}
+
+			for (uint i = 0; i < aiRouteIds.size(); ++i)
+			{
+				kPlayer.removeTradeRoute(aiRouteIds[i]);
+			}
+		}
 	}
 }
 
@@ -12154,7 +12283,11 @@ void CvCity::updateExport(YieldTypes eYield)
 
 	if (iExportCount > 0)
 	{
-		addExport(eYield, false);
+		// auto domestic trade: do not turn the manual checkbox on for a yield the automation already exports
+		if (!isExport(eYield))
+		{
+			addExport(eYield, false);
+		}
 	}
 	else
 	{
@@ -12173,7 +12306,8 @@ void CvCity::updateExports()
 bool CvCity::isImport(YieldTypes eYield) const
 {
 	// traderoute just-in-time - start - Nightinggale
-	return m_em_bTradeImports.get(eYield);
+	// auto domestic trade: effective state includes the automation (isImportManual() is the raw checkbox)
+	return m_em_bTradeImports.get(eYield) || m_em_bAutoTradeYield.get(eYield);
 	// traderoute just-in-time - end - Nightinggale
 }
 
@@ -12185,32 +12319,13 @@ void CvCity::addImport(YieldTypes eYield, bool bUpdateRoutes)
 		return;
 	}
 
+	// auto domestic trade: if the automation already imports this yield, the routes exist
+	const bool bWasEffectiveImport = isImport(eYield);
 	m_em_bTradeImports.set(eYield, true);
 	// traderoute just-in-time - end - Nightinggale
-	if (bUpdateRoutes)
+	if (bUpdateRoutes && !bWasEffectiveImport)
 	{
-		for (int iRoutePlayer = 0; iRoutePlayer < MAX_PLAYERS; ++iRoutePlayer)
-		{
-			CvPlayer& kRoutePlayer = GET_PLAYER((PlayerTypes) iRoutePlayer);
-			if (kRoutePlayer.isAlive() && kRoutePlayer.canUnloadYield(getOwnerINLINE()))
-			{
-				for (int iCityPlayer = 0; iCityPlayer < MAX_PLAYERS; ++iCityPlayer)
-				{
-					CvPlayer& kCityPlayer = GET_PLAYER((PlayerTypes) iCityPlayer);
-					if (kCityPlayer.isAlive() && kRoutePlayer.canLoadYield((PlayerTypes) iCityPlayer))
-					{
-						int iLoop;
-						for (CvCity* pLoopCity = kCityPlayer.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kCityPlayer.nextCity(&iLoop))
-						{
-							if (pLoopCity->isExport(eYield))
-							{
-								kRoutePlayer.addTradeRoute(pLoopCity->getIDInfo(), getIDInfo(), eYield);
-							}
-						}
-					}
-				}
-			}
-		}
+		createImportRoutes(eYield);
 	}
 
 	if (getOwnerINLINE() == GC.getGameINLINE().getActivePlayer())
@@ -12231,37 +12346,74 @@ void CvCity::removeImport(YieldTypes eYield, bool bUpdateRoutes)
 
 	m_em_bTradeImports.set(eYield, false);
 	// traderoute just-in-time - end - Nightinggale
-	if (bUpdateRoutes)
+	// auto domestic trade: keep the routes alive if the automation still imports this yield
+	if (bUpdateRoutes && !isImport(eYield))
 	{
-		for (int iPlayer = 0; iPlayer < MAX_PLAYERS; ++iPlayer)
-		{
-			CvPlayer& kPlayer = GET_PLAYER((PlayerTypes) iPlayer);
-			if (kPlayer.isAlive())
-			{
-				std::vector<int> aiRouteIds;
-				std::vector<CvTradeRoute*> aiRoutes;
-				kPlayer.getTradeRoutes(aiRoutes);
-				for (uint i = 0; i < aiRoutes.size(); ++i)
-				{
-					CvTradeRoute* pRoute = aiRoutes[i];
-					if (pRoute != NULL && pRoute->getDestinationCity() == getIDInfo() && pRoute->getYield() == eYield)
-					{
-						aiRouteIds.push_back(pRoute->getID());
-					}
-				}
-
-				for (uint i = 0; i < aiRouteIds.size(); ++i)
-				{
-					kPlayer.removeTradeRoute(aiRouteIds[i]);
-				}
-			}
-		}
+		destroyImportRoutes(eYield, true);
 	}
 
 	if (getOwnerINLINE() == GC.getGameINLINE().getActivePlayer())
 	{
 		gDLL->getInterfaceIFace()->setDirty(SelectionButtons_DIRTY_BIT, true);
 		gDLL->getInterfaceIFace()->setDirty(Domestic_Advisor_DIRTY_BIT, true);
+	}
+}
+
+// auto domestic trade: route creation extracted from addImport() so the automation can
+// create routes without touching the manual import checkbox state
+void CvCity::createImportRoutes(YieldTypes eYield)
+{
+	for (int iRoutePlayer = 0; iRoutePlayer < MAX_PLAYERS; ++iRoutePlayer)
+	{
+		CvPlayer& kRoutePlayer = GET_PLAYER((PlayerTypes) iRoutePlayer);
+		if (kRoutePlayer.isAlive() && kRoutePlayer.canUnloadYield(getOwnerINLINE()))
+		{
+			for (int iCityPlayer = 0; iCityPlayer < MAX_PLAYERS; ++iCityPlayer)
+			{
+				CvPlayer& kCityPlayer = GET_PLAYER((PlayerTypes) iCityPlayer);
+				if (kCityPlayer.isAlive() && kRoutePlayer.canLoadYield((PlayerTypes) iCityPlayer))
+				{
+					int iLoop;
+					for (CvCity* pLoopCity = kCityPlayer.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kCityPlayer.nextCity(&iLoop))
+					{
+						if (pLoopCity->isExport(eYield))
+						{
+							kRoutePlayer.addTradeRoute(pLoopCity->getIDInfo(), getIDInfo(), eYield, false);
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// auto domestic trade: route removal extracted from removeImport().
+// bReconcileExporters is false when the automation retires its routes: the source cities'
+// manually checked export boxes must survive so the links recreate when demand returns.
+void CvCity::destroyImportRoutes(YieldTypes eYield, bool bReconcileExporters)
+{
+	for (int iPlayer = 0; iPlayer < MAX_PLAYERS; ++iPlayer)
+	{
+		CvPlayer& kPlayer = GET_PLAYER((PlayerTypes) iPlayer);
+		if (kPlayer.isAlive())
+		{
+			std::vector<int> aiRouteIds;
+			std::vector<CvTradeRoute*> aiRoutes;
+			kPlayer.getTradeRoutes(aiRoutes);
+			for (uint i = 0; i < aiRoutes.size(); ++i)
+			{
+				CvTradeRoute* pRoute = aiRoutes[i];
+				if (pRoute != NULL && pRoute->getDestinationCity() == getIDInfo() && pRoute->getYield() == eYield)
+				{
+					aiRouteIds.push_back(pRoute->getID());
+				}
+			}
+
+			for (uint i = 0; i < aiRouteIds.size(); ++i)
+			{
+				kPlayer.removeTradeRoute(aiRouteIds[i], false, bReconcileExporters);
+			}
+		}
 	}
 }
 
@@ -12288,7 +12440,11 @@ void CvCity::updateImport(YieldTypes eYield)
 
 	if (iImportCount > 0)
 	{
-		addImport(eYield, false);
+		// auto domestic trade: do not turn the manual checkbox on for a yield the automation already imports
+		if (!isImport(eYield))
+		{
+			addImport(eYield, false);
+		}
 	}
 	else
 	{
@@ -12381,7 +12537,8 @@ int CvCity::getMaxImportAmount(YieldTypes eYield) const
 	//    Nightinggale
 	//FAssert(isImport(eYield));
 
-	const int iImportLimit = m_em_iTradeMaxThreshold.get(eYield);
+	// auto domestic trade: transports plan against the effective limit (manual value if set, else computed)
+	const int iImportLimit = getEffectiveImportsLimit(eYield);
 
 	if (iImportLimit == 0)
 	{
@@ -12425,7 +12582,8 @@ void CvCity::checkImportsMaintain(YieldTypes eYield, bool bUpdateScreen)
 {
 	FAssert(validEnumRange(eYield));
 
-	if (!m_em_bTradeImportsMaintain.get(eYield))
+	// auto domestic trade: automated yields get the feeder stop/resume behaviour too
+	if (!m_em_bTradeImportsMaintain.get(eYield) && !m_em_bAutoTradeYield.get(eYield))
 	{
 		FAssert(!isAutoImportStopped(eYield));
 		return;
@@ -12437,10 +12595,40 @@ void CvCity::checkImportsMaintain(YieldTypes eYield, bool bUpdateScreen)
 	int iStoredLevel   = getYieldStored(eYield);
 	int iNeededLevel   = getProductionNeeded(eYield);
 
+	// auto domestic trade - start
+	// applies whenever the yield is automated, even with the manual feeder checkbox also on:
+	// the feeder's "empty queue = keep importing" rule would otherwise clear the latch every
+	// check and let transports refill the city forever while the automation exports the surplus
+	const bool bAutoManaged = m_em_bAutoTradeYield.get(eYield);
+	if (bAutoManaged)
+	{
+		if (iNeededLevel == MAX_INT)
+		{
+			// an empty build queue means "no production requirement", not "keep importing"
+			iNeededLevel = 0;
+		}
+		// getProductionNeeded() only knows the head of the build queue; the threshold's build
+		// component (threshold minus the market reserve) covers the whole queue, so use it as
+		// the resume trigger too. Otherwise a queue like [wagon, warehouse(100 tools)] with 80
+		// tools stored would latch permanently and the warehouse could never be built.
+		iNeededLevel = std::max(iNeededLevel, iMaintainLevel - m_em_iAutoMarketMaintain.get(eYield));
+
+		// a manual import limit below the threshold would make "stored >= threshold"
+		// unreachable and the latch would never engage; latch at the limit instead
+		const int iManualLimit = m_em_iTradeMaxThreshold.get(eYield);
+		if (iManualLimit != 0 && iManualLimit < iMaintainLevel)
+		{
+			iMaintainLevel = iManualLimit;
+		}
+	}
+	// auto domestic trade - end
+
 	if (!isAutoImportStopped(eYield) && iStoredLevel >= iMaintainLevel)
 	{
 		m_em_bTradeStopAutoImport.set(eYield, true);
-	} else if (isAutoImportStopped(eYield) && (iNeededLevel > iStoredLevel || (iStoredLevel <= (iMaintainLevel*3)/4))) {
+	// auto domestic trade: for automated yields with a threshold of 0 (construction material without build
+	// orders) the resume-at-75% clause is suppressed, otherwise the latch would flap at empty storage
+	} else if (isAutoImportStopped(eYield) && (iNeededLevel > iStoredLevel || (iStoredLevel <= (iMaintainLevel*3)/4 && (!bAutoManaged || iMaintainLevel > 0)))) {
 		m_em_bTradeStopAutoImport.set(eYield, false);
 	} else if (!bUpdateScreen) {
 		// nothing changed. Do not continue to screen update code.
@@ -12510,6 +12698,13 @@ void CvCity::setAutoThresholdCache(YieldTypes eYield)
 	// increase threshold to manually set threshold, if needed
 	m_em_iTradeAutoThreshold.keepMax(eYield, m_em_iTradeThreshold.get(eYield));
 
+	// auto domestic trade: the market reserve comes on top of the build queue needs,
+	// so a city keeps its domestic market stocked while it is constructing something
+	if (m_em_iAutoMarketMaintain.get(eYield) > 0)
+	{
+		m_em_iTradeAutoThreshold.set(eYield, std::min(m_em_iTradeAutoThreshold.get(eYield) + m_em_iAutoMarketMaintain.get(eYield), 0xFFFF));
+	}
+
 	checkImportsMaintain(eYield);
 }
 
@@ -12545,6 +12740,10 @@ void CvCity::handleAutoTraderouteSetup(bool bReset, bool bImportAll, bool bAutoE
 
 	if (bReset)
 	{
+		// auto domestic trade: "clear all" (and city destruction via removeTradeRoutes) also
+		// disables the automation, otherwise it would recreate its routes on the next doTurn
+		setAutoTradeSettings(false, false, m_iAutoTradeMaintainFactor, m_iAutoTradeImportCapFactor);
+
 		for (YieldTypes eYield = FIRST_YIELD; eYield < NUM_YIELD_TYPES; ++eYield)
 		{
 			if (GC.getYieldInfo(eYield).isCargo())
@@ -12566,8 +12765,10 @@ void CvCity::handleAutoTraderouteSetup(bool bReset, bool bImportAll, bool bAutoE
 		{
 			if (GC.getYieldInfo(eYield).isExportYield())
 			{
-				bool bImport = bImportAll || isImport(eYield);
-				bool bExport = isExport(eYield);
+				// auto domestic trade: read the manual checkbox state, not the effective one,
+				// so bulk buttons never solidify automation state into the manual flags
+				bool bImport = bImportAll || isImportManual(eYield);
+				bool bExport = isExportManual(eYield);
 				bool bMaintainImport = getImportsMaintain(eYield);
 				bool bAutoExport     = bAutoExportAll || isAutoExport(eYield);
 				int iMaintainLevel   = getMaintainLevel(eYield);
@@ -12603,6 +12804,176 @@ void CvCity::doAutoExport(YieldTypes eYield)
 	}
 }
 // auto traderoute - end - Nightinggale
+
+// auto domestic trade - start
+
+// Building materials handled by the construction automation.
+// Hardcoded on purpose (like the custom house yield groups in the CvCity constructor);
+// adapt the list here if the building costs in the XML ever change.
+bool CvCity::isConstructionYield(YieldTypes eYield)
+{
+	switch (eYield)
+	{
+	case YIELD_CLAY:
+	case YIELD_STONE:
+	case YIELD_TOOLS:
+	case YIELD_SILVER:
+	case YIELD_GOLD:
+		return true;
+	default:
+		return false;
+	}
+}
+
+// Only to be called from doTask() or other code running in sync on all computers in MP.
+void CvCity::setAutoTradeSettings(bool bMarket, bool bConstruction, int iMaintainFactor, int iImportCapFactor)
+{
+	m_bAutoTradeMarket = bMarket;
+	m_bAutoTradeConstruction = bConstruction;
+	// a factor of 0 would compute a maintain level of 0 (yield effectively unmanaged) and an
+	// import limit of 0 ("no limit" to the transport code), so both factors stay at 1 or above
+	m_iAutoTradeMaintainFactor  = range(iMaintainFactor, 1, 100);
+	m_iAutoTradeImportCapFactor = range(iImportCapFactor, 1, 100);
+
+	// apply immediately so transports can pick up new routes in the same turn
+	updateAutoTradeYields();
+
+	if (getOwnerINLINE() == GC.getGameINLINE().getActivePlayer())
+	{
+		gDLL->getInterfaceIFace()->setDirty(SelectionButtons_DIRTY_BIT, true);
+	}
+}
+
+// Whether the automation should govern this yield right now.
+// iDemand is the current per-turn domestic market demand (pass 0 when Auto Market is off).
+bool CvCity::calculateAutoTradeYield(YieldTypes eYield, int iDemand) const
+{
+	if (!isHuman())
+	{
+		return false;
+	}
+	if (!m_bAutoTradeMarket && !m_bAutoTradeConstruction)
+	{
+		return false;
+	}
+	const CvYieldInfo& kYield = GC.getYieldInfo(eYield);
+	if (!kYield.isCargo() || !kYield.isExportYield())
+	{
+		return false;
+	}
+	if (getMaintainLevel(eYield) != 0)
+	{
+		// a manually set maintain level takes the yield out of the automation entirely
+		return false;
+	}
+	if (m_bAutoTradeConstruction && isConstructionYield(eYield))
+	{
+		return true;
+	}
+	return m_bAutoTradeMarket && iDemand > 0;
+}
+
+// Recomputes the two automation value caches from the current demand and membership.
+// NOT called while loading a savegame: the caches are saved, because a recompute at load
+// time would read incomplete state (city plot units load after cities).
+void CvCity::updateAutoTradeCaches()
+{
+	m_em_iAutoMarketMaintain.reset();
+	m_em_iAutoImportLimit.reset();
+
+	if (!m_bAutoTradeMarket || !isHuman())
+	{
+		// construction-only automation adds nothing on top of the build queue needs
+		return;
+	}
+
+	YieldCargoArray<int> aDemands;
+	getYieldDemands(aDemands);
+
+	for (YieldTypes eYield = FIRST_YIELD; eYield < NUM_CARGO_YIELD_TYPES; ++eYield)
+	{
+		if (!m_em_bAutoTradeYield.get(eYield))
+		{
+			continue;
+		}
+		const int iDemand = aDemands.get(eYield);
+		if (iDemand <= 0)
+		{
+			// construction material member without market demand
+			continue;
+		}
+		m_em_iAutoMarketMaintain.set(eYield, std::min(iDemand * m_iAutoTradeMaintainFactor, 0xFFFF));
+		m_em_iAutoImportLimit.set(eYield, std::min(iDemand * m_iAutoTradeImportCapFactor, 0xFFFF));
+	}
+}
+
+// Recomputes which yields the automation governs and creates/removes routes on transitions.
+// Only to be called from doTask() or other code running in sync on all computers in MP.
+void CvCity::updateAutoTradeYields()
+{
+	YieldCargoArray<int> aDemands;
+	bool bHasDemands = false;
+	if (m_bAutoTradeMarket && isHuman())
+	{
+		getYieldDemands(aDemands);
+		bHasDemands = true;
+	}
+
+	bool bChanged = false;
+	for (YieldTypes eYield = FIRST_YIELD; eYield < NUM_YIELD_TYPES; ++eYield)
+	{
+		const int iDemand = (bHasDemands && eYield < NUM_CARGO_YIELD_TYPES) ? aDemands.get(eYield) : 0;
+		const bool bDesired = calculateAutoTradeYield(eYield, iDemand);
+		if (bDesired == m_em_bAutoTradeYield.get(eYield))
+		{
+			continue;
+		}
+
+		const bool bWasImport = isImport(eYield);
+		const bool bWasExport = isExport(eYield);
+		m_em_bAutoTradeYield.set(eYield, bDesired);
+		bChanged = true;
+
+		// only touch routes when the effective state actually flips
+		// (manual checkboxes may already provide the routes)
+		if (isImport(eYield) && !bWasImport)
+		{
+			createImportRoutes(eYield);
+		}
+		else if (!isImport(eYield) && bWasImport)
+		{
+			// leave the exporters' manual checkboxes alone so the links recreate later
+			destroyImportRoutes(eYield, false);
+		}
+		if (isExport(eYield) && !bWasExport)
+		{
+			// domestic routes only: the automation never sells to Europe
+			createExportRoutes(eYield, false);
+		}
+		else if (!isExport(eYield) && bWasExport)
+		{
+			destroyExportRoutes(eYield);
+		}
+
+		if (!bDesired && !getImportsMaintain(eYield))
+		{
+			// leaving the automation without a manual feeder releases the hysteresis latch,
+			// otherwise checkImportsMaintain() would assert and transports would skip the city forever
+			m_em_bTradeStopAutoImport.set(eYield, false);
+		}
+	}
+
+	updateAutoTradeCaches();
+	setAutoThresholdCache(); // rebuild thresholds with the new market reserves; re-runs checkImportsMaintain()
+
+	if (bChanged && getOwnerINLINE() == GC.getGameINLINE().getActivePlayer())
+	{
+		gDLL->getInterfaceIFace()->setDirty(SelectionButtons_DIRTY_BIT, true);
+		gDLL->getInterfaceIFace()->setDirty(Domestic_Advisor_DIRTY_BIT, true);
+		gDLL->getInterfaceIFace()->setDirty(TradeRoutesAdvisor_DIRTY_BIT, true);
+	}
+}
+// auto domestic trade - end
 
 // PatchMod: Achievements START
 bool CvCity::isHasSpecialBuilding(int iValue) const
@@ -14201,6 +14572,24 @@ void CvCity::writeDesyncLog(FILE *f) const
 			fprintf(f, "\t\t\t%S: %d\n", GC.getYieldInfo(eYield).getDescription(), iNum);
 		}
 	}
+
+	// auto domestic trade - start
+	fprintf(f, "\t\tAuto trade: market %d construction %d maintain factor %d cap factor %d\n",
+		m_bAutoTradeMarket, m_bAutoTradeConstruction, m_iAutoTradeMaintainFactor, m_iAutoTradeImportCapFactor);
+	for (YieldTypes eYield = FIRST_YIELD; eYield < NUM_YIELD_TYPES; ++eYield)
+	{
+		if (isImport(eYield) || isExport(eYield) || getImportsMaintain(eYield)
+			|| getMaintainLevel(eYield) != 0 || getImportsLimit(eYield) != 0 || m_em_bAutoTradeYield.get(eYield))
+		{
+			fprintf(f, "\t\t\t%S: import %d export %d feeder %d maintain %d limit %d auto %d autoMaintain %d autoLimit %d stopped %d\n",
+				GC.getYieldInfo(eYield).getDescription(),
+				isImportManual(eYield), isExportManual(eYield), getImportsMaintain(eYield),
+				getMaintainLevel(eYield), getImportsLimit(eYield),
+				m_em_bAutoTradeYield.get(eYield), m_em_iAutoMarketMaintain.get(eYield),
+				m_em_iAutoImportLimit.get(eYield), isAutoImportStopped(eYield));
+		}
+	}
+	// auto domestic trade - end
 }
 
 // WTP, ray, Center Plot specific Backgrounds - Start

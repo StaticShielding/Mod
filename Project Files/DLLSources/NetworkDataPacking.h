@@ -40,4 +40,23 @@ struct NetworkDataTradeRouteInts
 
 BOOST_STATIC_ASSERT(sizeof(NetworkDataTradeRouteInts) == sizeof(int));
 
+// auto domestic trade - start
+struct NetworkDataAutoDomesticInts
+{
+	explicit NetworkDataAutoDomesticInts(int a = 0) : iNetwork(a) {}
+
+	union
+	{
+		int iNetwork;
+		struct
+		{
+			unsigned short iMaintainFactor;
+			unsigned short iImportCapFactor;
+		};
+	};
+};
+
+BOOST_STATIC_ASSERT(sizeof(NetworkDataAutoDomesticInts) == sizeof(int));
+// auto domestic trade - end
+
 #endif // !NETWORK_DATA_PACKING_H

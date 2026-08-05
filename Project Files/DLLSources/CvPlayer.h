@@ -672,9 +672,9 @@ public:
 	int getCultureHistory(int iTurn) const;
 	void updateCultureHistory(int iTurn, int iBestCulture);
 
-	int addTradeRoute(const IDInfo& kSource, const IDInfo& kDestination, YieldTypes eYield);
+	int addTradeRoute(const IDInfo& kSource, const IDInfo& kDestination, YieldTypes eYield, bool bForceManualFlags = true); // auto domestic trade: pairing loops pass false
 	bool editTradeRoute(int iId, const IDInfo& kSource, const IDInfo& kDestination, YieldTypes eYield);
-	bool removeTradeRoute(int iId, bool bRemoveImport = false); // auto traderoute - Nightinggale
+	bool removeTradeRoute(int iId, bool bRemoveImport = false, bool bUpdateSourceExports = true); // auto traderoute - Nightinggale, auto domestic trade
 	CvTradeRoute* getTradeRoute(int iId) const;
 	int getNumTradeRoutes() const;
 	CvTradeRoute* getTradeRouteByIndex(int iIndex) const;

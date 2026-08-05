@@ -372,6 +372,10 @@ public:
 	bool isAutoImportStopped(int /*YieldTypes*/ eYield) const;
 	int getAutoMaintainThreshold(int /*YieldTypes*/ eYield) const;
 	// transport feeder - end - Nightinggale
+	// auto domestic trade - start
+	bool isAutoTradeYield(int /*YieldTypes*/ eYield) const;
+	int getEffectiveImportsLimit(int /*YieldTypes*/ eYield) const;
+	// auto domestic trade - end
 
 	python::tuple isOrderWaitingForYield(int /*YieldTypes*/ eYield);
 
