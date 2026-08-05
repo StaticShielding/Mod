@@ -12573,10 +12573,14 @@ void CvCity::handleAutoTraderouteSetup(bool bReset, bool bImportAll, bool bAutoE
 				int iMaintainLevel   = getMaintainLevel(eYield);
 				int iImportLimitLevel= getImportsLimit(eYield);
 
-				int iBuffer = iMaintainLevel & 0xFFFF; // lowest 16 bits
-				iBuffer |= (iImportLimitLevel & 0xFFFF) << 16; // next 16 bits
+				// use the shared struct to pack the two ints.
+				// The previous hand-packed code used the opposite order of the decoder in doTask,
+				// meaning "Import all"/"Auto export all" swapped maintain level and import limit.
+				NetworkDataTradeRouteInts buffer;
+				buffer.iImportLimitLevel = iImportLimitLevel;
+				buffer.iMaintainLevel    = iMaintainLevel;
 
-				doTask(TASK_YIELD_TRADEROUTE, eYield, iBuffer, bImport, bExport, bMaintainImport, bAutoExport);
+				doTask(TASK_YIELD_TRADEROUTE, eYield, buffer.iNetwork, bImport, bExport, bMaintainImport, bAutoExport);
 			}
 		}
 	}
