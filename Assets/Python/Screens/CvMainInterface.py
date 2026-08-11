@@ -2693,8 +2693,8 @@ class CvMainInterface:
 				screen.setLabel("HealthText", "Background", szBuffer, CvUtil.FONT_CENTER_JUSTIFY, xResolution * 68 / 100 +iXmodifier, CITY_TITLE_BAR_HEIGHT / 12, -0.3, FontTypes.SMALL_FONT, WidgetTypes.WIDGET_HELP_YIELD, YieldTypes.YIELD_HEALTH, -1 )
 
 			# CITY HAPPINESS vs UNHAPPINESS
-				iHappiness = pHeadSelectedCity.getCityHappiness()
-				iUnhappiness = pHeadSelectedCity.getCityUnHappiness()
+				iHappiness = pHeadSelectedCity.getCityHappinessLive()
+				iUnhappiness = pHeadSelectedCity.getCityUnHappinessLive()
 				
 				if iHappiness > iUnhappiness: # Green and we use Icon Happiness
 					iTotalHap = iHappiness - iUnhappiness
@@ -2723,8 +2723,8 @@ class CvMainInterface:
 				screen.setLabel("UnhappinessText", "Background", szBufferUnHappiness, CvUtil.FONT_CENTER_JUSTIFY, xResolution * 74 / 100-iXmodifier, CITY_TITLE_BAR_HEIGHT / 12, -0.3, FontTypes.SMALL_FONT, WidgetTypes.WIDGET_HELP_YIELD, YieldTypes.YIELD_UNHAPPINESS, -1 )
 				
 			# CITY LAW vs CRIME
-				iLaw = pHeadSelectedCity.getCityLaw()
-				iCrime = pHeadSelectedCity.getCityCrime()
+				iLaw = pHeadSelectedCity.getCityLawLive()
+				iCrime = pHeadSelectedCity.getCityCrimeLive()
 				
 				if iLaw > iCrime: # Green and we use LAW Icon
 					iTotalLaw = iLaw - iCrime

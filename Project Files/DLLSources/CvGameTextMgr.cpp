@@ -3526,13 +3526,15 @@ void CvGameTextMgr::setCityBarHelp(CvWStringBuffer &szString, CvCity* pCity)
 	}
 	// R&R, ray, Health - END
 	// WTP, ray, Happiness - START
-	int iHappiness = pCity->getCityHappiness();
+	int iLiveLaw, iLiveHappiness, iLiveUnHappiness, iLiveCrime;
+	pCity->calculateCityKPIsLive(iLiveLaw, iLiveHappiness, iLiveUnHappiness, iLiveCrime);
+	int iHappiness = iLiveHappiness;
 	if (iHappiness != 0)
 	{
 		szString.append(NEWLINE);
 		szString.append(gDLL->getText("TXT_KEY_TOTAL_CITY_HAPPINESS_BILLBOARD", iHappiness, GC.getYieldInfo(YIELD_HAPPINESS).getChar()));
 	}
-	int iUnHappiness = pCity->getCityUnHappiness();
+	int iUnHappiness = iLiveUnHappiness;
 	if (iUnHappiness != 0)
 	{
 		szString.append(NEWLINE);
@@ -3541,13 +3543,13 @@ void CvGameTextMgr::setCityBarHelp(CvWStringBuffer &szString, CvCity* pCity)
 	// WTP, ray, Happiness - END
 
 	// WTP, ray, Crime and Law - START
-	int iLaw = pCity->getCityLaw();
+	int iLaw = iLiveLaw;
 	if (iLaw != 0)
 	{
 		szString.append(NEWLINE);
 		szString.append(gDLL->getText("TXT_KEY_TOTAL_CITY_LAW_BILLBOARD", iLaw, GC.getYieldInfo(YIELD_LAW).getChar()));
 	}
-	int iCrime = pCity->getCityCrime();
+	int iCrime = iLiveCrime;
 	if (iCrime != 0)
 	{
 		szString.append(NEWLINE);
@@ -8604,18 +8606,20 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 	int iYieldDomesticDemand = city.getYieldDemand(eYieldType);
 	int iYieldDomesticPrice = city.getYieldBuyPrice(eYieldType);
 
-	// WTP, ray, correction of Yield Demand Display according to Happiness - START
-	int iCityHappinessDomesticMarketGoldModifiers = city.getCityHappiness() - city.getCityUnHappiness();
-	iYieldDomesticPrice = iYieldDomesticPrice * (100 + iCityHappinessDomesticMarketGoldModifiers) / 100;
-	// WTP, ray, correction of Yield Demand Display according to Happiness - END
-
-	// WTP, ray, Domestic Market Profit Modifier - START
-	int iDomesticMarketProfitModifierInPercent = GET_PLAYER(city.getOwnerINLINE()).getTotalPlayerDomesticMarketProfitModifierInPercent();
-	iYieldDomesticPrice = iYieldDomesticPrice * (100 + iDomesticMarketProfitModifierInPercent) / 100;
-	// WTP, ray, Domestic Market Profit Modifier - END
-
 	if (iYieldDomesticDemand > 0)
 	{
+		// WTP, ray, correction of Yield Demand Display according to Happiness - START
+		int iLiveMarketLaw, iLiveMarketHappiness, iLiveMarketUnHappiness, iLiveMarketCrime;
+		city.calculateCityKPIsLive(iLiveMarketLaw, iLiveMarketHappiness, iLiveMarketUnHappiness, iLiveMarketCrime);
+		int iCityHappinessDomesticMarketGoldModifiers = iLiveMarketHappiness - iLiveMarketUnHappiness;
+		iYieldDomesticPrice = iYieldDomesticPrice * (100 + iCityHappinessDomesticMarketGoldModifiers) / 100;
+		// WTP, ray, correction of Yield Demand Display according to Happiness - END
+
+		// WTP, ray, Domestic Market Profit Modifier - START
+		int iDomesticMarketProfitModifierInPercent = GET_PLAYER(city.getOwnerINLINE()).getTotalPlayerDomesticMarketProfitModifierInPercent();
+		iYieldDomesticPrice = iYieldDomesticPrice * (100 + iDomesticMarketProfitModifierInPercent) / 100;
+		// WTP, ray, Domestic Market Profit Modifier - END
+
 		szBuffer.append(NEWLINE);
 		szBuffer.append(gDLL->getText("TXT_KEY_DOMESTIC_INFO_YIELD", iYieldDomesticDemand, iYieldDomesticPrice));
 	}
@@ -9006,6 +9010,9 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 	// Code Happiness and Unhappiness YIELD Help
 	else if (eYieldType == YIELD_HAPPINESS)
 	{
+		int iLiveLaw, iLiveHappiness, iLiveUnHappiness, iLiveCrime;
+		city.calculateCityKPIsLive(iLiveLaw, iLiveHappiness, iLiveUnHappiness, iLiveCrime);
+
 		// this is not needed because already displayed
 		/*int iProducedHappiness = city.calculateNetYield(YIELD_HAPPINESS);
 		if (iProducedHappiness != 0)
@@ -9037,7 +9044,7 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 			szBuffer.append(gDLL->getText("TXT_KEY_HAPPINESS_CULTURE", info.getTextKeyWide(), iCultureHappiness, info.getChar()));
 			szBuffer.append(NEWLINE);
 		}
-		int iLawHappiness = city.getHappinessFromLaw();
+		int iLawHappiness = city.getHappinessFromLaw(iLiveLaw, iLiveCrime);
 		if (iLawHappiness != 0)
 		{
 			szBuffer.append(gDLL->getText("TXT_KEY_HAPPINESS_LAW", info.getTextKeyWide(), iLawHappiness, info.getChar()));
@@ -9065,11 +9072,14 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 		szBuffer.append(SEPARATOR);
 		szBuffer.append(NEWLINE);
 
-		int iTotalCityHappiness = city.getCityHappiness();
+		int iTotalCityHappiness = iLiveHappiness;
 		szBuffer.append(gDLL->getText("TXT_KEY_TOTAL_CITY_HAPPINESS", info.getTextKeyWide(), iTotalCityHappiness, info.getChar()));
 	}
 	else if (eYieldType == YIELD_UNHAPPINESS)
 	{
+		int iLiveLaw, iLiveHappiness, iLiveUnHappiness, iLiveCrime;
+		city.calculateCityKPIsLive(iLiveLaw, iLiveHappiness, iLiveUnHappiness, iLiveCrime);
+
 		// this is not needed because already displayed
 		/*
 		int iProducedUnHappiness = city.calculateNetYield(YIELD_UNHAPPINESS); // should not exist but in case it ever does
@@ -9084,7 +9094,7 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 			szBuffer.append(gDLL->getText("TXT_KEY_UNHAPPINESS_POPULATION", info.getTextKeyWide(), iPopulationUnHappiness, info.getChar()));
 			szBuffer.append(NEWLINE);
 		}
-		int iCrimeUnHappiness = city.getUnhappinessFromCrime();
+		int iCrimeUnHappiness = city.getUnhappinessFromCrime(iLiveCrime, iLiveLaw);
 		if (iCrimeUnHappiness != 0)
 		{
 			szBuffer.append(gDLL->getText("TXT_KEY_UNHAPPINESS_CRIME", info.getTextKeyWide(), iCrimeUnHappiness, info.getChar()));
@@ -9120,7 +9130,7 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 		szBuffer.append(SEPARATOR);
 		szBuffer.append(NEWLINE);
 
-		int iTotalCityUnHappiness = city.getCityUnHappiness();
+		int iTotalCityUnHappiness = iLiveUnHappiness;
 		szBuffer.append(gDLL->getText("TXT_KEY_TOTAL_CITY_UNHAPPINESS", info.getTextKeyWide(), iTotalCityUnHappiness, info.getChar()));
 	}
 	// WTP, ray, Happiness - END
@@ -9129,6 +9139,9 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 	// these are the Widget Help Texts for Mouse Over in City Screen
 	else if (eYieldType == YIELD_LAW)
 	{
+		int iLiveLaw, iLiveHappiness, iLiveUnHappiness, iLiveCrime;
+		city.calculateCityKPIsLive(iLiveLaw, iLiveHappiness, iLiveUnHappiness, iLiveCrime);
+
 		int iLawFromDefenders = city.getLawFromCityDefenders();
 		if (iLawFromDefenders != 0)
 		{
@@ -9146,11 +9159,14 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 		szBuffer.append(SEPARATOR);
 		szBuffer.append(NEWLINE);
 
-		int iTotalCityLaw = city.getCityLaw();
+		int iTotalCityLaw = iLiveLaw;
 		szBuffer.append(gDLL->getText("TXT_KEY_TOTAL_CITY_LAW", info.getTextKeyWide(), iTotalCityLaw, info.getChar()));
 	}
 	else if (eYieldType == YIELD_CRIME)
 	{
+		int iLiveLaw, iLiveHappiness, iLiveUnHappiness, iLiveCrime;
+		city.calculateCityKPIsLive(iLiveLaw, iLiveHappiness, iLiveUnHappiness, iLiveCrime);
+
 		int iCrimeFromPouluation = city.getCrimeFromPopulation();
 		if (iCrimeFromPouluation != 0)
 		{
@@ -9158,7 +9174,7 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 			szBuffer.append(NEWLINE);
 		}
 
-		int iCrimeFromUnhappiness = city.getCrimeFromUnhappiness();
+		int iCrimeFromUnhappiness = city.getCrimeFromUnhappiness(iLiveUnHappiness, iLiveHappiness);
 		if (iCrimeFromUnhappiness != 0)
 		{
 			szBuffer.append(gDLL->getText("TXT_KEY_CRIME_FROM_UNHAPPINESS", info.getTextKeyWide(), iCrimeFromUnhappiness, info.getChar()));
@@ -9182,7 +9198,7 @@ void CvGameTextMgr::setYieldHelp(CvWStringBuffer &szBuffer, CvCity& city, YieldT
 		szBuffer.append(SEPARATOR);
 		szBuffer.append(NEWLINE);
 
-		int iTotalCityCrime = city.getCityCrime();
+		int iTotalCityCrime = iLiveCrime;
 		szBuffer.append(gDLL->getText("TXT_KEY_TOTAL_CITY_CRIME", info.getTextKeyWide(), iTotalCityCrime, info.getChar()));
 	}
 	// WTP, ray, Crime and Law - END

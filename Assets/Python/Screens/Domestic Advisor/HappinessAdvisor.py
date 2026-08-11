@@ -22,12 +22,14 @@ class HappinessAdvisor(BaseAdvisorWindow.BaseAdvisorWindow):
 	def drawColonyCell(self, iCity, pCity, iColumn, noInfo):
 		#  0 Total Happiness
 		if (iColumn == 0):
-			if (pCity.getCityHappiness() > pCity.getCityUnHappiness() ):
-				self.tableManager.addText("<color=0,255,0>" + unicode(pCity.getCityHappiness() - pCity.getCityUnHappiness()) + "</font>")
-			elif (pCity.getCityHappiness() < pCity.getCityUnHappiness() ):
-				self.tableManager.addText("<color=255,0,0>" + unicode(pCity.getCityHappiness() - pCity.getCityUnHappiness()) + "</font>")
-			elif (pCity.getCityHappiness() == pCity.getCityUnHappiness() ):
-				self.tableManager.addText(unicode(pCity.getCityHappiness() - pCity.getCityUnHappiness()))
+			iLiveHappy = pCity.getCityHappinessLive()
+			iLiveUnhappy = pCity.getCityUnHappinessLive()
+			if (iLiveHappy > iLiveUnhappy ):
+				self.tableManager.addText("<color=0,255,0>" + unicode(iLiveHappy - iLiveUnhappy) + "</font>")
+			elif (iLiveHappy < iLiveUnhappy ):
+				self.tableManager.addText("<color=255,0,0>" + unicode(iLiveHappy - iLiveUnhappy) + "</font>")
+			elif (iLiveHappy == iLiveUnhappy ):
+				self.tableManager.addText(unicode(iLiveHappy - iLiveUnhappy))
 		#  1 Happiness from Crosses
 		elif (iColumn == 1):
 			self.tableManager.addIntLeft(pCity.getHappinessFromCrosses())
@@ -42,7 +44,7 @@ class HappinessAdvisor(BaseAdvisorWindow.BaseAdvisorWindow):
 			self.tableManager.addIntLeft(pCity.getHappinessFromCulture())
 		#  5 Happiness from Law
 		elif (iColumn == 5):
-			self.tableManager.addIntLeft(pCity.getHappinessFromLaw())
+			self.tableManager.addIntLeft(pCity.getHappinessFromLawLive())
 		#  6 Happiness from Education
 		elif (iColumn == 6):
 			self.tableManager.addIntLeft(pCity.getHappinessFromEducation())
@@ -57,7 +59,7 @@ class HappinessAdvisor(BaseAdvisorWindow.BaseAdvisorWindow):
 			self.tableManager.addIntLeft(pCity.getUnhappinessFromPopulation())
 		# 10 Unhappiness from Crime
 		elif (iColumn == 10):
-			self.tableManager.addIntLeft(pCity.getUnhappinessFromCrime())
+			self.tableManager.addIntLeft(pCity.getUnhappinessFromCrimeLive())
 		# 11 Unhappiness from Slavery
 		elif (iColumn == 11):
 			self.tableManager.addIntLeft(pCity.getUnhappinessFromSlavery())

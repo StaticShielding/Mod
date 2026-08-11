@@ -75,6 +75,15 @@ void CyCityPythonInterface5(python::class_<CyCity>& x)
 		.def("setCityUnHappiness", &CyCity::setCityUnHappiness, "void (int)")
 		.def("updateCityUnHappiness", &CyCity::updateCityUnHappiness, "void ()")
 
+		// WTP, live city KPIs for display - START
+		.def("getCityHappinessLive", &CyCity::getCityHappinessLive, "int ()")
+		.def("getCityUnHappinessLive", &CyCity::getCityUnHappinessLive, "int ()")
+		.def("getCityLawLive", &CyCity::getCityLawLive, "int ()")
+		.def("getCityCrimeLive", &CyCity::getCityCrimeLive, "int ()")
+		.def("getHappinessFromLawLive", &CyCity::getHappinessFromLawLive, "int ()")
+		.def("getUnhappinessFromCrimeLive", &CyCity::getUnhappinessFromCrimeLive, "int ()")
+		// WTP, live city KPIs for display - END
+
 		.def("getHappinessFromCrosses", &CyCity::getHappinessFromCrosses, "int ()")
 		.def("getHappinessFromBells", &CyCity::getHappinessFromBells, "int ()")
 		.def("getHappinessFromHealth", &CyCity::getHappinessFromHealth, "int ()")

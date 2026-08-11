@@ -10567,6 +10567,11 @@ void CvCity::setCityHappiness(int iValue)
 
 void CvCity::updateCityHappiness()
 {
+	setCityHappiness(calculateCityHappiness(getCityLaw(), getCityCrime()));
+}
+
+int CvCity::calculateCityHappiness(int iLaw, int iCrime) const
+{
 	int iTotalCityHappiness = 0;
 
 	// WTP, ray, trying to fix Rebel Rate Modifier on Happiness for Balancing - START
@@ -10577,12 +10582,12 @@ void CvCity::updateCityHappiness()
 	iTotalCityHappiness += getHappinessFromBells();
 	iTotalCityHappiness += getHappinessFromHealth();
 	iTotalCityHappiness += getHappinessFromCulture();
-	iTotalCityHappiness += getHappinessFromLaw();
+	iTotalCityHappiness += getHappinessFromLaw(iLaw, iCrime);
 	iTotalCityHappiness += getHappinessFromEducation();
 	iTotalCityHappiness += getHappinessFromDomesticDemandsFulfilled();
 	iTotalCityHappiness += getHappinessFromTreaties();
 
-	setCityHappiness(iTotalCityHappiness);
+	return iTotalCityHappiness;
 }
 
 int CvCity::getCityUnHappiness() const
@@ -10602,6 +10607,11 @@ void CvCity::setCityUnHappiness(int iValue)
 
 void CvCity::updateCityUnHappiness()
 {
+	setCityUnHappiness(calculateCityUnHappiness(getCityCrime(), getCityLaw()));
+}
+
+int CvCity::calculateCityUnHappiness(int iCrime, int iLaw) const
+{
 	int iTotalCityUnHappiness = 0;
 
 	// WTP, ray, trying to fix Rebel Rate Modifier on Happiness for Balancing - START
@@ -10609,13 +10619,13 @@ void CvCity::updateCityUnHappiness()
 	iTotalCityUnHappiness += yields().getBaseRawYieldProduced(YIELD_UNHAPPINESS); // should not exist but in case it ever does
 	// WTP, ray, trying to fix Rebel Rate Modifier on Happiness for Balancing - END
 	iTotalCityUnHappiness += getUnhappinessFromPopulation();
-	iTotalCityUnHappiness += getUnhappinessFromCrime();
+	iTotalCityUnHappiness += getUnhappinessFromCrime(iCrime, iLaw);
 	iTotalCityUnHappiness += getUnhappinessFromSlavery();
 	iTotalCityUnHappiness += getUnhappinessFromWars();
 	iTotalCityUnHappiness += getUnhappinessFromMissingDefense();
 	iTotalCityUnHappiness += getUnhappinessFromTaxRate();
 
-	setCityUnHappiness(iTotalCityUnHappiness);
+	return iTotalCityUnHappiness;
 }
 
 // specific computation methods for factors of Unhappiness
@@ -10644,8 +10654,13 @@ int CvCity::getUnhappinessFromPopulation() const
 
 int CvCity::getUnhappinessFromCrime() const
 {
+	return getUnhappinessFromCrime(getCityCrime(), getCityLaw());
+}
+
+int CvCity::getUnhappinessFromCrime(int iCrime, int iLaw) const
+{
 	int iUnHapCrime = 0;
-	int iNetCrime = getCityCrime() - getCityLaw();
+	int iNetCrime = iCrime - iLaw;
 
 	if (iNetCrime <= 0)
 	{
@@ -10956,8 +10971,13 @@ int CvCity::getHappinessFromCulture() const
 
 int CvCity::getHappinessFromLaw() const
 {
+	return getHappinessFromLaw(getCityLaw(), getCityCrime());
+}
+
+int CvCity::getHappinessFromLaw(int iLaw, int iCrime) const
+{
 	int iHapLaw = 0;
-	int iNetLaw = getCityLaw() - getCityCrime();
+	int iNetLaw = iLaw - iCrime;
 
 	if (iNetLaw <= 0)
 	{
@@ -11137,6 +11157,11 @@ void CvCity::setCityLaw(int iValue)
 
 void CvCity::updateCityLaw()
 {
+	setCityLaw(calculateCityLaw());
+}
+
+int CvCity::calculateCityLaw() const
+{
 	int iTotalCityLaw = 0;
 
 	//iTotalCityLaw += getBaseRawYieldProduced(YIELD_LAW);
@@ -11144,7 +11169,7 @@ void CvCity::updateCityLaw()
 	iTotalCityLaw += getLawFromCityDefenders();
 	iTotalCityLaw += getLawFromCrosses();
 
-	setCityLaw(iTotalCityLaw);
+	return iTotalCityLaw;
 }
 
 int CvCity::getCityCrime() const
@@ -11164,17 +11189,90 @@ void CvCity::setCityCrime(int iValue)
 
 void CvCity::updateCityCrime()
 {
+	setCityCrime(calculateCityCrime(getCityUnHappiness(), getCityHappiness()));
+}
+
+int CvCity::calculateCityCrime(int iUnHappiness, int iHappiness) const
+{
 	int iTotalCityCrime = 0;
 
 	iTotalCityCrime += yields().getBaseRawYieldProduced(YIELD_CRIME); // should not exist but in case it ever does
 	iTotalCityCrime += getCrimeFromPopulation();
-	iTotalCityCrime += getCrimeFromUnhappiness();
+	iTotalCityCrime += getCrimeFromUnhappiness(iUnHappiness, iHappiness);
 	iTotalCityCrime += getCrimeFromWars();
 
 	int iCrimeModifierFromOverflow = getCrimBonusFactorFromOverflow();
 	iTotalCityCrime = iTotalCityCrime * (100 + iCrimeModifierFromOverflow) / 100;
 
-	setCityCrime(iTotalCityCrime);
+	return iTotalCityCrime;
+}
+
+// replays the doTurn refresh sequence (Law -> Happiness -> UnHappiness -> Crime
+// -> Happiness -> UnHappiness) into locals so the UI can show current values
+// without writing any synced state. Mirrors the setters' ignore-negative rule.
+void CvCity::calculateCityKPIsLive(int& iLaw, int& iHappiness, int& iUnHappiness, int& iCrime) const
+{
+	iLaw = getCityLaw();
+	iHappiness = getCityHappiness();
+	iUnHappiness = getCityUnHappiness();
+	iCrime = getCityCrime();
+
+	// doTurn does not refresh these for native cities or during disorder
+	if (isNative() || isDisorder())
+	{
+		return;
+	}
+
+	// Law does not depend on the other three values, so it is stable after one pass
+	int iNewValue = calculateCityLaw();
+	if (iNewValue >= 0)
+	{
+		iLaw = iNewValue;
+	}
+
+	// the remaining values feed back into each other; doTurn applies its block
+	// twice per turn, so iterate a few passes until the numbers settle
+	for (int iPass = 0; iPass < 4; ++iPass)
+	{
+		const int iPrevHappiness = iHappiness;
+		const int iPrevUnHappiness = iUnHappiness;
+		const int iPrevCrime = iCrime;
+
+		iNewValue = calculateCityHappiness(iLaw, iCrime);
+		if (iNewValue >= 0)
+		{
+			iHappiness = iNewValue;
+		}
+
+		iNewValue = calculateCityUnHappiness(iCrime, iLaw);
+		if (iNewValue >= 0)
+		{
+			iUnHappiness = iNewValue;
+		}
+
+		iNewValue = calculateCityCrime(iUnHappiness, iHappiness);
+		if (iNewValue >= 0)
+		{
+			iCrime = iNewValue;
+		}
+
+		iNewValue = calculateCityHappiness(iLaw, iCrime);
+		if (iNewValue >= 0)
+		{
+			iHappiness = iNewValue;
+		}
+
+		iNewValue = calculateCityUnHappiness(iCrime, iLaw);
+		if (iNewValue >= 0)
+		{
+			iUnHappiness = iNewValue;
+		}
+
+		if (iHappiness == iPrevHappiness && iUnHappiness == iPrevUnHappiness && iCrime == iPrevCrime)
+		{
+			break;
+		}
+	}
 }
 
 // specific methods
@@ -11277,12 +11375,17 @@ int CvCity::getCrimeFromPopulation() const
 
 int CvCity::getCrimeFromUnhappiness() const
 {
+	return getCrimeFromUnhappiness(getCityUnHappiness(), getCityHappiness());
+}
+
+int CvCity::getCrimeFromUnhappiness(int iUnHappiness, int iHappiness) const
+{
 	int iCrimeFromUnhappiness = 0;
 
 	// we use the diff between Happiness and Unhappiness
-	int iUnhappiness = getCityUnHappiness() - getCityHappiness();
+	int iNetUnhappiness = iUnHappiness - iHappiness;
 
-	if (iUnhappiness <= 0)
+	if (iNetUnhappiness <= 0)
 	{
 		return 0;
 	}
@@ -11305,7 +11408,7 @@ int CvCity::getCrimeFromUnhappiness() const
 		iPopDivisor = 1;
 	}
 
-	iCrimeFromUnhappiness = iUnhappiness / (iPopulation / iPopDivisor);
+	iCrimeFromUnhappiness = iNetUnhappiness / (iPopulation / iPopDivisor);
 
 	if (iCrimeFromUnhappiness > (iPopulation / iPopDivisor))
 	{

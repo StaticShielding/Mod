@@ -594,8 +594,17 @@ public:
 	void setCityUnHappiness(int iValue);
 	void updateCityUnHappiness();
 
+	// display-only live KPI computation: replays the doTurn update sequence
+	// into the out-params without writing any synced state
+	void calculateCityKPIsLive(int& iLaw, int& iHappiness, int& iUnHappiness, int& iCrime) const;
+	int calculateCityHappiness(int iLaw, int iCrime) const;
+	int calculateCityUnHappiness(int iCrime, int iLaw) const;
+	int calculateCityLaw() const;
+	int calculateCityCrime(int iUnHappiness, int iHappiness) const;
+
 	int getUnhappinessFromPopulation() const;
 	int getUnhappinessFromCrime() const;
+	int getUnhappinessFromCrime(int iCrime, int iLaw) const;
 	int getUnhappinessFromSlavery() const;
 	int getUnhappinessFromWars() const;
 	int getUnhappinessFromMissingDefense() const;
@@ -605,6 +614,7 @@ public:
 	int getHappinessFromHealth() const;
 	int getHappinessFromCulture() const;
 	int getHappinessFromLaw() const;
+	int getHappinessFromLaw(int iLaw, int iCrime) const;
 	int getHappinessFromEducation() const;
 	int getHappinessFromDomesticDemandsFulfilled() const;
 	int getHappinessFromTreaties() const;
@@ -628,6 +638,7 @@ public:
 
 	int getCrimeFromPopulation() const;
 	int getCrimeFromUnhappiness() const;
+	int getCrimeFromUnhappiness(int iUnHappiness, int iHappiness) const;
 	int getCrimeFromWars() const;
 	int getCrimBonusFactorFromOverflow() const;
 	// WTP, ray, Crime and Law - END

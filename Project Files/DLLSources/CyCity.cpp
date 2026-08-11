@@ -1358,6 +1358,74 @@ int CyCity::getCityUnHappiness() const
 	return m_pCity ? m_pCity->getCityUnHappiness() : -1;
 }
 
+// WTP, live city KPIs for display - START
+int CyCity::getCityHappinessLive() const
+{
+	if (m_pCity == NULL)
+	{
+		return -1;
+	}
+	int iLaw, iHappiness, iUnHappiness, iCrime;
+	m_pCity->calculateCityKPIsLive(iLaw, iHappiness, iUnHappiness, iCrime);
+	return iHappiness;
+}
+
+int CyCity::getCityUnHappinessLive() const
+{
+	if (m_pCity == NULL)
+	{
+		return -1;
+	}
+	int iLaw, iHappiness, iUnHappiness, iCrime;
+	m_pCity->calculateCityKPIsLive(iLaw, iHappiness, iUnHappiness, iCrime);
+	return iUnHappiness;
+}
+
+int CyCity::getCityLawLive() const
+{
+	if (m_pCity == NULL)
+	{
+		return -1;
+	}
+	int iLaw, iHappiness, iUnHappiness, iCrime;
+	m_pCity->calculateCityKPIsLive(iLaw, iHappiness, iUnHappiness, iCrime);
+	return iLaw;
+}
+
+int CyCity::getCityCrimeLive() const
+{
+	if (m_pCity == NULL)
+	{
+		return -1;
+	}
+	int iLaw, iHappiness, iUnHappiness, iCrime;
+	m_pCity->calculateCityKPIsLive(iLaw, iHappiness, iUnHappiness, iCrime);
+	return iCrime;
+}
+
+int CyCity::getHappinessFromLawLive() const
+{
+	if (m_pCity == NULL)
+	{
+		return -1;
+	}
+	int iLaw, iHappiness, iUnHappiness, iCrime;
+	m_pCity->calculateCityKPIsLive(iLaw, iHappiness, iUnHappiness, iCrime);
+	return m_pCity->getHappinessFromLaw(iLaw, iCrime);
+}
+
+int CyCity::getUnhappinessFromCrimeLive() const
+{
+	if (m_pCity == NULL)
+	{
+		return -1;
+	}
+	int iLaw, iHappiness, iUnHappiness, iCrime;
+	m_pCity->calculateCityKPIsLive(iLaw, iHappiness, iUnHappiness, iCrime);
+	return m_pCity->getUnhappinessFromCrime(iCrime, iLaw);
+}
+// WTP, live city KPIs for display - END
+
 void CyCity::setCityUnHappiness(int iValue)
 {
 	if (m_pCity)

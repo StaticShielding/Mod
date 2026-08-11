@@ -324,6 +324,14 @@ public:
 	void setCityUnHappiness(int iValue);
 	void updateCityUnHappiness();
 
+	// display-only live KPI values (no synced state is written)
+	int getCityHappinessLive() const;
+	int getCityUnHappinessLive() const;
+	int getCityLawLive() const;
+	int getCityCrimeLive() const;
+	int getHappinessFromLawLive() const;
+	int getUnhappinessFromCrimeLive() const;
+
 	int getHappinessFromCrosses() const;
 	int getHappinessFromBells() const;
 	int getHappinessFromHealth() const;
