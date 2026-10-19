@@ -116,6 +116,7 @@ void CvPlayerAI::AI_reset()
 
 void CvPlayerAI::AI_doTurnPre()
 {
+	MOD_PROFILE_PLAYER("CvPlayerAI::AI_doTurnPre", *this);
 	PROFILE_FUNC();
 
 	FAssertMsg(getPersonalityType() != NO_LEADER, "getPersonalityType() is not expected to be equal with NO_LEADER");
@@ -154,6 +155,7 @@ void CvPlayerAI::AI_doTurnPre()
 
 void CvPlayerAI::AI_doTurnPost()
 {
+	MOD_PROFILE_PLAYER("CvPlayerAI::AI_doTurnPost", *this);
 	PROFILE_FUNC();
 
 	if (isHuman())
@@ -169,6 +171,7 @@ void CvPlayerAI::AI_doTurnPost()
 
 void CvPlayerAI::AI_doTurnUnitsPre()
 {
+	MOD_PROFILE_PLAYER("CvPlayerAI::AI_doTurnUnitsPre", *this);
 	PROFILE_FUNC();
 	AI_updateBestYieldPlots();
 	AI_updateFoundValues();
@@ -447,6 +450,7 @@ void CvPlayerAI::AI_doPeace()
 
 void CvPlayerAI::AI_updateFoundValues(bool bStartingLoc)
 {
+	MOD_PROFILE_PLAYER("CvPlayerAI::AI_updateFoundValues", *this);
 	PROFILE_FUNC();
 
 	int iLoop;
@@ -628,6 +632,7 @@ int CvPlayerAI::AI_movementPriority(CvSelectionGroup* pGroup)
 
 void CvPlayerAI::AI_unitUpdate()
 {
+	MOD_PROFILE_PLAYER("CvPlayerAI::AI_unitUpdate", *this);
 	PROFILE_FUNC();
 
 	CLLNode<int>* pCurrUnitNode;
@@ -950,6 +955,7 @@ void CvPlayerAI::AI_makeAssignWorkDirty()
 
 void CvPlayerAI::AI_assignWorkingPlots()
 {
+	MOD_PROFILE_PLAYER("CvPlayerAI::AI_assignWorkingPlots", *this);
 	AI_manageEconomy();
 
 	// Cities must be processed sequentially in city-ID order. The former
@@ -14894,6 +14900,7 @@ int CvPlayerAI::AI_getUnitCombatWeight(UnitCombatTypes eUnitCombat)
 
 void CvPlayerAI::AI_doEnemyUnitData()
 {
+	MOD_PROFILE_PLAYER("CvPlayerAI::AI_doEnemyUnitData", *this);
 	std::vector<int> aiUnitCounts(GC.getNumUnitInfos(), 0);
 
 	std::vector<int> aiDomainSums(NUM_DOMAIN_TYPES, 0);
@@ -15821,6 +15828,7 @@ void CvPlayerAI::AI_invalidateDistanceMap()
 
 void CvPlayerAI::AI_updateBestYieldPlots()
 {
+	MOD_PROFILE_PLAYER("CvPlayerAI::AI_updateBestYieldPlots", *this);
 	EnumMap<YieldTypes, int> m_em_iBestWorkedYield;
 	EnumMap<YieldTypes, int> m_em_iBestUnworkedYield;
 

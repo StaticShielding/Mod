@@ -24,21 +24,64 @@ Profiler::~Profiler()
 	GC.getProfiler().addSample(iTime, m_szName);
 }
 
+ProfilerManager::ProfilerManager()
+	: m_iCalibrationClocks(0)
+{
+	m_iCalibrationCounter.QuadPart = 0;
+}
+
 void ProfilerManager::addSample(unsigned __int64 iTime, const char* szName)
 {
-	SampleStorageTypes::iterator pIterator;
+	// The storage is not thread safe. Samples from TBB worker threads are dropped,
+	// so only measuring points on the main thread show up in the output.
+	if (!GC.isMainThread())
+	{
+		return;
+	}
 
-	// TODO: make thread safe without slowing down single threaded performance
+	if (m_iCalibrationClocks == 0)
+	{
+		m_iCalibrationClocks = RDTSC();
+		QueryPerformanceCounter(&m_iCalibrationCounter);
+	}
 
-	pIterator = this->m_Samples.find(szName);
+	SampleStorageTypes::iterator pIterator = m_Samples.find(szName);
 	if (pIterator == m_Samples.end())
 	{
-		m_Samples.insert(std::pair <std::string, storage>( szName, storage(1, iTime)));
+		Sample kSample;
+		kSample.iCount = 1;
+		kSample.iTotal = iTime;
+		kSample.iMax = iTime;
+		m_Samples.insert(std::make_pair(szName, kSample));
 	}
 	else
 	{
-		pIterator->second.first++;
-		pIterator->second.second += iTime;
+		Sample& kSample = pIterator->second;
+		kSample.iCount++;
+		kSample.iTotal += iTime;
+		if (iTime > kSample.iMax)
+		{
+			kSample.iMax = iTime;
+		}
+	}
+}
+
+const char* ProfilerManager::playerBucket(const CvPlayer& kPlayer, const char* szHuman, const char* szColonial, const char* szNative, const char* szKing, const char* szOther)
+{
+	if (kPlayer.isHuman())
+	{
+		return szHuman;
+	}
+	switch (kPlayer.getCivCategoryTypes())
+	{
+	case CIV_CATEGORY_COLONIAL:
+		return szColonial;
+	case CIV_CATEGORY_NATIVE:
+		return szNative;
+	case CIV_CATEGORY_KING:
+		return szKing;
+	default:
+		return szOther;
 	}
 }
 
@@ -47,6 +90,20 @@ void ProfilerManager::writeFile() const
 	if (m_Samples.empty())
 	{
 		return;
+	}
+
+	// RDTSC clocks per millisecond, measured against the Windows performance counter
+	// over the whole session (modern CPUs have a constant-rate TSC).
+	double fClocksPerMs = 0.0;
+	LARGE_INTEGER iCounterNow;
+	LARGE_INTEGER iFrequency;
+	if (QueryPerformanceCounter(&iCounterNow) && QueryPerformanceFrequency(&iFrequency) && iFrequency.QuadPart > 0)
+	{
+		const double fElapsedMs = (double)(iCounterNow.QuadPart - m_iCalibrationCounter.QuadPart) * 1000.0 / (double)iFrequency.QuadPart;
+		if (fElapsedMs > 0.0)
+		{
+			fClocksPerMs = (double)(__int64)(RDTSC() - m_iCalibrationClocks) / fElapsedMs;
+		}
 	}
 
 	CvString filename = gDLL->getModName();
@@ -58,19 +115,31 @@ void ProfilerManager::writeFile() const
 	FILE *f = fopen(filename.GetCString(), "w");
 	if (f != NULL)
 	{
-		fprintf(f, "Name\tAverage clocks\tNumber of calls\tTotal clocks\n");
+		// No game access here: this also runs from CvGlobals::uninit() when the game object may be gone.
+		fprintf(f, "CPU clocks per ms: %.0f. Times are cumulative since the game was started; the CvGame::doTurn call count is the number of turns played.\n", fClocksPerMs);
+		fprintf(f, "Name\tNumber of calls\tTotal ms\tAverage ms\tMax ms\tTotal clocks\n");
 
+		// largest total time first
+		std::vector< std::pair<unsigned __int64, const char*> > aOrder;
 		for (SampleStorageTypes::const_iterator iterator = m_Samples.begin(); iterator != m_Samples.end(); ++iterator)
 		{
-			const char* name = iterator->first.c_str();
-			unsigned __int64 iCount = iterator->second.first;
-			unsigned __int64 iTime = iterator->second.second;
-			unsigned __int64 iAvg = iTime / iCount;
+			aOrder.push_back(std::make_pair(iterator->second.iTotal, iterator->first));
+		}
+		std::sort(aOrder.begin(), aOrder.end());
+		std::reverse(aOrder.begin(), aOrder.end());
 
-			fprintf(f, "%s", name);
-			fprintf(f, "\t%I64u", iAvg);
-			fprintf(f, "\t%I64u", iCount);
-			fprintf(f, "\t%I64u", iTime);
+		for (unsigned int i = 0; i < aOrder.size(); ++i)
+		{
+			const Sample& kSample = m_Samples.find(aOrder[i].second)->second;
+			const double fTotal = fClocksPerMs > 0.0 ? (double)(__int64)kSample.iTotal / fClocksPerMs : 0.0;
+			const double fMax = fClocksPerMs > 0.0 ? (double)(__int64)kSample.iMax / fClocksPerMs : 0.0;
+
+			fprintf(f, "%s", aOrder[i].second);
+			fprintf(f, "\t%I64u", kSample.iCount);
+			fprintf(f, "\t%.1f", fTotal);
+			fprintf(f, "\t%.3f", fTotal / (double)(__int64)kSample.iCount);
+			fprintf(f, "\t%.1f", fMax);
+			fprintf(f, "\t%I64u", kSample.iTotal);
 			fprintf(f, "\n");
 		}
 		fclose(f);

@@ -177,6 +177,7 @@ float CvSelectionGroup::NBMOD_GetShipStrength() const
 
 void CvSelectionGroup::doTurn()
 {
+	MOD_PROFILE("CvSelectionGroup::doTurn");
 	PROFILE_FUNC();
 
 	FAssert(getOwnerINLINE() != NO_PLAYER);
@@ -2952,6 +2953,7 @@ void CvSelectionGroup::groupMove(CvPlot* pPlot, bool bCombat, CvUnit* pCombatUni
 // Returns true if move was made...
 bool CvSelectionGroup::groupPathTo(int iX, int iY, int iFlags)
 {
+	MOD_PROFILE("CvSelectionGroup::groupPathTo");
 	KmodPathFinder final_path; // K-Mod
 	CvPlot* const pOriginPlot = plot(); // K-Mod
 
@@ -3644,6 +3646,7 @@ int CvSelectionGroup::getPathLength() const
 // generatePath and thus attempting to access the internal pf state to get the nodes will be invalid!
 bool CvSelectionGroup::generatePath(const CvPlot* pFromPlot, const CvPlot* pToPlot, int iFlags, bool bReuse, int* piPathTurns, int iMaxPath, bool bUseTempFinder, bool bCalledFromPython) const
 {
+	MOD_PROFILE("CvSelectionGroup::generatePath");
 	PROFILE("CvSelectionGroup::generatePath()");
 
 	if (pFromPlot == NULL || pToPlot == NULL) {

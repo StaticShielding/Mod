@@ -83,6 +83,7 @@ void CvCityAI::AI_reset()
 
 void CvCityAI::AI_doTurn()
 {
+	MOD_PROFILE_PLAYER("CvCityAI::AI_doTurn", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	UnitTypes eUnit = GC.getCivilizationInfo(getCivilizationType()).getCivilizationUnits(GLOBAL_DEFINE_DEFAULT_POPULATION_UNIT);

@@ -424,6 +424,7 @@ void CvMap::setAllPlotTypes(PlotTypes ePlotType)
 // XXX generalize these funcs? (macro?)
 void CvMap::doTurn()
 {
+	MOD_PROFILE("CvMap::doTurn");
 	PROFILE_FUNC();
 
 	for (int iI = 0; iI < numPlotsINLINE(); iI++)

@@ -5249,6 +5249,8 @@ void CvGame::addShipName(const CvWString& szName)
 
 void CvGame::doTurn()
 {
+	MOD_PROFILE_WRITE_FILE();
+	MOD_PROFILE("CvGame::doTurn");
 	PROFILE_FUNC();
 
 	int iLoopPlayer;
@@ -5388,7 +5390,10 @@ void CvGame::doTurn()
 	gDLL->getEngineIFace()->SetDirty(GlobePartialTexture_DIRTY_BIT, true);
 	gDLL->getEngineIFace()->DoTurn();
 
-	gDLL->getEngineIFace()->AutoSave();
+	{
+		MOD_PROFILE("CvGame::doTurn AutoSave");
+		gDLL->getEngineIFace()->AutoSave();
+	}
 }
 
 void CvGame::doFoundingFathers()

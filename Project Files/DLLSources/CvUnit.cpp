@@ -3875,6 +3875,7 @@ void CvUnit::attack(CvPlot* pPlot, bool bQuick)
 
 void CvUnit::move(CvPlot* pPlot, bool bShow)
 {
+	MOD_PROFILE("CvUnit::move");
 	FAssert(canMoveOrAttackInto(pPlot) || isMadeAttack());
 
 	CvPlot* const pOldPlot = plot();

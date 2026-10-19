@@ -2121,6 +2121,7 @@ char const* CvPlayer::getUnitButton(UnitTypes eUnit) const
 
 void CvPlayer::doTurn()
 {
+	MOD_PROFILE_PLAYER("CvPlayer::doTurn", *this);
 	OOS_LOG("CvPlayer::doTurn start", getID());
 	PROFILE_FUNC();
 
@@ -2412,6 +2413,7 @@ int CvPlayer::NBMOD_GetNewTaxRate(int iWantedTax) const
 
 void CvPlayer::doTurnUnits()
 {
+	MOD_PROFILE_PLAYER("CvPlayer::doTurnUnits", *this);
 	PROFILE_FUNC();
 
 	CvSelectionGroup* pLoopSelectionGroup;
@@ -11215,6 +11217,7 @@ namespace
 // (Unviable routes are filtered out with CvUnit::canAssignTradeRoute)
 std::vector<CvTradeRoute*> CvPlayer::getViableTradeRoutesForUnit(const CvUnit& kUnit) const
 {
+	MOD_PROFILE("CvPlayer::getViableTradeRoutesForUnit");
 	std::vector<CvTradeRoute*> out;
 
 	// Only evaluate for this player's unit

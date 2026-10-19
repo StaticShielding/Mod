@@ -506,6 +506,7 @@ void CvCity::kill()
 
 void CvCity::doTurn()
 {
+	MOD_PROFILE_PLAYER("CvCity::doTurn", GET_PLAYER(getOwnerINLINE()));
 	OOS_LOG("CvCity::doTurn start", getID());
 
 	PROFILE_FUNC();
@@ -13014,6 +13015,7 @@ void CvCity::updateAutoTradeCaches()
 // Only to be called from doTask() or other code running in sync on all computers in MP.
 void CvCity::updateAutoTradeYields()
 {
+	MOD_PROFILE("CvCity::updateAutoTradeYields");
 	YieldCargoArray<int> aDemands;
 	bool bHasDemands = false;
 	if (m_bAutoTradeMarket && isHuman())

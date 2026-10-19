@@ -148,6 +148,7 @@ void CvSelectionGroupAI::AI_separateEmptyTransports()
 // Returns true if the group has become busy...
 bool CvSelectionGroupAI::AI_update()
 {
+	MOD_PROFILE_PLAYER("CvSelectionGroupAI::AI_update", GET_PLAYER(getOwnerINLINE()));
 	CLLNode<IDInfo>* pEntityNode;
 	CvUnit* pLoopUnit;
 	bool bDead;
@@ -916,6 +917,7 @@ void CvSelectionGroupAI::processTradeRoute(CvTradeRoute* pRoute, std::map<IDInfo
 
 bool CvSelectionGroupAI::AI_tradeRoutes()
 {
+	MOD_PROFILE_PLAYER("CvSelectionGroupAI::AI_tradeRoutes", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	const IDInfo kEurope(getOwnerINLINE(), CvTradeRoute::EUROPE_CITY_ID);
