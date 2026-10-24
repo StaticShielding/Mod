@@ -75,6 +75,19 @@ void CyPlayerPythonInterface4(python::class_<CyPlayer>& x)
 		.def("getTeachUnitTypes", &CyPlayer::getTeachUnitTypes, python::return_value_policy<python::manage_new_object>(), "CyInfoArray (int)")
 		.def("getMaxTeachLevel", &CyPlayer::getMaxTeachLevel, "int ()")
 
+		// expert queue - start
+		.def("getExpertQueueSize", &CyPlayer::getExpertQueueSize, "int ()")
+		.def("getExpertQueueEntryID", &CyPlayer::getExpertQueueEntryID, "int (int iIndex)")
+		.def("getExpertQueueUnit", &CyPlayer::getExpertQueueUnit, "int /*UnitTypes*/ (int iIndex)")
+		.def("getExpertQueueCity", &CyPlayer::getExpertQueueCity, "int (int iIndex) - city ID, -1 = no target")
+		.def("getExpertQueueProfession", &CyPlayer::getExpertQueueProfession, "int /*ProfessionTypes*/ (int iIndex)")
+		.def("getExpertQueuePlot", &CyPlayer::getExpertQueuePlot, "int (int iIndex) - city plot index, -1 = any")
+		.def("countExpertQueueEntries", &CyPlayer::countExpertQueueEntries, "int (int iCityID, int iProfession, int iCityPlot) - -1 profession/plot = any")
+		.def("getExpertQueueRevision", &CyPlayer::getExpertQueueRevision, "int () - changes whenever the queue changes (UI refresh)")
+		.def("isExpertQueueTeachable", &CyPlayer::isExpertQueueTeachable, "bool (int /*UnitTypes*/ iUnit)")
+		.def("getExpertUnitForProfession", &CyPlayer::getExpertUnitForProfession, "int /*UnitTypes*/ (int /*ProfessionTypes*/ iProfession)")
+		// expert queue - end
+
 		.def("getCivEffectCount", &CyPlayer::getCivEffectCount, "int (CivEffectTypes eCivEffect)")
 		.def("getNumUnitsOnDock", &CyPlayer::getNumUnitsOnDock, "unsigned int ()")
 		.def("getViableTradeRoutes", &CyPlayer::getViableTradeRoutesForUnit, "list (CyUnit* pUnit)")

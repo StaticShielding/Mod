@@ -280,6 +280,13 @@ public:
 	bool removePopulationUnit(CyUnit* pUnit, bool bDelete, int /*ProfessionTypes*/ eProfession);
 
 	bool canTeach(int iUnit) const;
+	// expert queue - start
+	int getSpecialistTuition(int iUnit) const;
+	int getExpertQueueSkipReason(int iUnit, int iTargetCityID) const;
+	int getExpertMinTeachLevel() const;
+	int getExpertMaxTravelTurns() const;
+	int getExpertTravelTurns(int iCityID) const;
+	// expert queue - end
 
 	int getTeachUnitClass();
 	int getTeachUnit() const; // native advisor update - Nightinggale

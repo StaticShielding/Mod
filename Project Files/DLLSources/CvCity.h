@@ -773,9 +773,31 @@ public:
 	void ejectTrader();
 	bool canProduceYield(YieldTypes eYield) const;
 
-	bool educateStudent(int iUnitId, UnitTypes eUnit);
+	bool educateStudent(int iUnitId, UnitTypes eUnit, CvUnit** ppNewUnit = NULL);
 	bool canTeach(UnitTypes eUnit) const;
 	int getSpecialistTuition(UnitTypes eUnit) const;
+
+	// expert queue - start
+	enum ExpertQueueSkipReason
+	{
+		EXPERT_QUEUE_FITS,
+		EXPERT_QUEUE_CANNOT_TEACH,
+		EXPERT_QUEUE_LEVEL_BLOCKED,
+		EXPERT_QUEUE_TOO_FAR,
+		EXPERT_QUEUE_NO_GOLD,
+		EXPERT_QUEUE_NO_TARGET_CITY,
+	};
+	// (city ID, travel turns) of the owner's cities a walking colonist reaches from here
+	typedef std::vector<std::pair<int, int> > ExpertTravelList;
+	void calculateExpertTravelTurns(ExpertTravelList& kResult, int iMaxTurns) const;
+	int getExpertTravelTurnsUI(int iCityID) const;
+	int getExpertQueueSkipReason(UnitTypes eUnit, int iTargetCityID, const ExpertTravelList* pTravel) const;
+	bool doExpertQueueGraduation(int iStudentId);
+	bool trainExpertQueueEntry(int iStudentId, int iEntryID);
+	int getExpertMinTeachLevel() const;
+	int getExpertMaxTravelTurns() const;
+	void setExpertSchoolSettings(int iMinTeachLevel, int iMaxTravelTurns);
+	// expert queue - end
 
 	bool isExport(YieldTypes eYield) const;
 	void addExport(YieldTypes eYield, bool bUpdateRoutes = true);
@@ -909,6 +931,15 @@ protected:
 	EnumMap<UnitTypes,int> m_em_iOrderedStudents;
 	EnumMap<UnitTypes,bool> m_em_bOrderedStudentsRepeat;
 	// Teacher List - end - Nightinggale
+	// expert queue - start
+	int m_iExpertMinTeachLevel; // school only trains queued experts with at least this teach level
+	int m_iExpertMaxTravelTurns; // school only serves target cities within this many turns on foot, -1 = unlimited
+	// UI-only cache of calculateExpertTravelTurns (popup, expert queue screen). Not saved; synced code never reads it.
+	mutable int m_iExpertTravelCacheTurn;
+	mutable int m_iExpertTravelCacheLimit;
+	mutable int m_iExpertTravelCacheCities;
+	mutable ExpertTravelList m_aExpertTravelCache;
+	// expert queue - end
 	EnumMap<DomainTypes,int> m_em_iDomainFreeExperience;
 	EnumMap<DomainTypes,int> m_em_iDomainProductionModifier;
 	EnumMap<PlayerTypes,int> m_em_iCulture;

@@ -85,6 +85,10 @@ const bool defaultExtendedGame = false;
 const bool defaultFoundedFirstCity = false;
 const bool defaultStrike = false;
 const bool defaultTaxMigrationDone = false;
+const int defaultExpertQueueNextID = 0;
+
+// expert queue: each entry is saved as this many ints (ID, unit, city ID, profession, city plot)
+static const int EXPERT_QUEUE_SAVE_INTS = 5;
 
 const PlayerTypes defaultID = NO_PLAYER;
 const LeaderHeadTypes defaultPersonalityType = NO_LEADER;
@@ -315,6 +319,11 @@ enum SavegameVariableTypes
 
 	PlayerSave_TaxMigrationDone,
 
+	// expert queue - start
+	PlayerSave_ExpertQueue,
+	PlayerSave_ExpertQueueNextID,
+	// expert queue - end
+
 	NUM_SAVE_ENUM_VALUES,
 };
 
@@ -518,6 +527,8 @@ const char* getSavedEnumNamePlayer(SavegameVariableTypes eType)
 	case PlayerSave_TimeNoTrade_Enummap: return "PlayerSave_TimeNoTrade_Enummap";
 	case PlayerSave_TimerUsedShipsAndImmigrants: return "PlayerSave_TimerUsedShipsAndImmigrants";
 	case PlayerSave_TaxMigrationDone: return "PlayerSave_TaxMigrationDone";
+	case PlayerSave_ExpertQueue: return "PlayerSave_ExpertQueue";
+	case PlayerSave_ExpertQueueNextID: return "PlayerSave_ExpertQueueNextID";
 	}
 	FAssertMsg(0, "Missing case");
 	return "";
@@ -608,6 +619,9 @@ void CvPlayer::resetSavedData(PlayerTypes eID, bool bConstructorCall)
 	m_bFoundedFirstCity = defaultFoundedFirstCity;
 	m_bStrike = defaultStrike;
 	m_bTaxMigrationDone = defaultTaxMigrationDone;
+	m_aExpertQueue.clear();
+	m_iExpertQueueNextID = defaultExpertQueueNextID;
+	m_iExpertQueueRevision = 0;
 
 	m_eID = eID;
 	updateTeamType();
@@ -982,6 +996,32 @@ void CvPlayer::read(CvSavegameReader reader)
 		case PlayerSave_TimeNoTrade_Enummap: reader.Read(m_em_iTimeNoTrade); break;
 		case PlayerSave_TimerUsedShipsAndImmigrants: reader.Read(m_em_TimerUsedShipsAndImmigrants); break;
 		case PlayerSave_TaxMigrationDone: reader.Read(m_bTaxMigrationDone); break;
+		case PlayerSave_ExpertQueue:
+		{
+			std::vector<int> aiData;
+			reader.Read(aiData);
+			for (unsigned int i = 0; i + EXPERT_QUEUE_SAVE_INTS <= aiData.size(); i += EXPERT_QUEUE_SAVE_INTS)
+			{
+				ExpertQueueEntry kEntry;
+				kEntry.iID = aiData[i];
+				kEntry.eUnit = (UnitTypes)aiData[i + 1];
+				kEntry.iCityID = aiData[i + 2];
+				kEntry.eProfession = (ProfessionTypes)aiData[i + 3];
+				kEntry.iCityPlot = aiData[i + 4];
+				// drop entries that no longer match the XML (unit/profession list changed between versions)
+				if (kEntry.eUnit <= NO_UNIT || kEntry.eUnit >= NUM_UNIT_TYPES)
+				{
+					continue;
+				}
+				if (kEntry.eProfession < NO_PROFESSION || kEntry.eProfession >= NUM_PROFESSION_TYPES)
+				{
+					continue;
+				}
+				m_aExpertQueue.push_back(kEntry);
+			}
+			break;
+		}
+		case PlayerSave_ExpertQueueNextID: reader.Read(m_iExpertQueueNextID); break;
 
 		case PlayerSave_CacheUpdate:
 			// Updating cache prior to reading anything, which relies on cache to load properly or set other caches
@@ -1255,6 +1295,24 @@ void CvPlayer::write(CvSavegameWriter writer)
 	writer.Write(PlayerSave_TimeNoTrade_Enummap, m_em_iTimeNoTrade);
 	writer.Write(PlayerSave_TimerUsedShipsAndImmigrants, m_em_TimerUsedShipsAndImmigrants);
 	writer.Write(PlayerSave_TaxMigrationDone, m_bTaxMigrationDone, defaultTaxMigrationDone);
+
+	// expert queue - start
+	{
+		std::vector<int> aiData;
+		aiData.reserve(m_aExpertQueue.size() * EXPERT_QUEUE_SAVE_INTS);
+		for (unsigned int i = 0; i < m_aExpertQueue.size(); ++i)
+		{
+			const ExpertQueueEntry& kEntry = m_aExpertQueue[i];
+			aiData.push_back(kEntry.iID);
+			aiData.push_back(kEntry.eUnit);
+			aiData.push_back(kEntry.iCityID);
+			aiData.push_back(kEntry.eProfession);
+			aiData.push_back(kEntry.iCityPlot);
+		}
+		writer.Write(PlayerSave_ExpertQueue, aiData);
+	}
+	writer.Write(PlayerSave_ExpertQueueNextID, m_iExpertQueueNextID, defaultExpertQueueNextID);
+	// expert queue - end
 
 	writer.Write(PlayerSave_END);
 }

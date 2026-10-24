@@ -1743,6 +1743,7 @@ class CvMainInterface:
 		# teacher list - start - Nightinggale
 		screen.hide("TeacherListButton")
 		# teacher list - end - Nightinggale
+		screen.hide("ExpertQueueButton") # expert queue
 		# R&R, Robert Surcouf, Custom House Popup-Screen START
 		screen.hide("CustomHouseButton")
 		screen.hide("DomesticMarketButton")
@@ -1924,6 +1925,8 @@ class CvMainInterface:
 				# teacher list - start - Nightinggale
 				screen.setImageButton("TeacherListButton", ArtFileMgr.getInterfaceArtInfo("INTERFACE_TEACHER_LIST").getPath(), xResolution - (MAP_EDGE_MARGIN_WIDTH * 2) - 2 * CITY_MULTI_TAB_SIZE, CITY_TITLE_BAR_HEIGHT + CITY_VIEW_BOX_HEIGHT_AND_WIDTH - (MAP_EDGE_MARGIN_WIDTH * 2) + (STACK_BAR_HEIGHT * 3 / 2) + (MAP_EDGE_MARGIN_WIDTH / 2)-(CITY_MULTI_TAB_SIZE / 2), CITY_MULTI_TAB_SIZE, CITY_MULTI_TAB_SIZE, WidgetTypes.WIDGET_TEACHER_LIST, -1, -1)
 				# teacher list - end - Nightinggale
+				# expert queue: opens the central Expert Queue screen (left of the Teacher List button)
+				screen.setImageButton("ExpertQueueButton", gc.getYieldInfo(YieldTypes.YIELD_EDUCATION).getButton(), xResolution - (MAP_EDGE_MARGIN_WIDTH * 2) - 3 * CITY_MULTI_TAB_SIZE, CITY_TITLE_BAR_HEIGHT + CITY_VIEW_BOX_HEIGHT_AND_WIDTH - (MAP_EDGE_MARGIN_WIDTH * 2) + (STACK_BAR_HEIGHT * 3 / 2) + (MAP_EDGE_MARGIN_WIDTH / 2)-(CITY_MULTI_TAB_SIZE / 2), CITY_MULTI_TAB_SIZE, CITY_MULTI_TAB_SIZE, WidgetTypes.WIDGET_EXPERT_QUEUE, -1, -1)
 				# R&R, Robert Surcouf, Custom House Popup-Screen START
 				#screen.setButtonGFC("CustomHouseButton", self.setFontSize(localText.getText("TXT_KEY_EDIT_CUSTOM_HOUSE_TEXT", ()), 1), "", CITIZEN_BAR_WIDTH + (MAP_EDGE_MARGIN_WIDTH * 2) + BUILD_AREA_WIDTH/4, CITY_TITLE_BAR_HEIGHT + CITY_VIEW_BOX_HEIGHT_AND_WIDTH + 50, BUILD_AREA_WIDTH - MEDIUM_BUTTON_SIZE+90, 3 * STACK_BAR_HEIGHT / 2, WidgetTypes.WIDGET_CUSTOM_HOUSE, False, -1, ButtonStyles.BUTTON_STYLE_STANDARD)
 				screen.setImageButton("CustomHouseButton", ArtFileMgr.getInterfaceArtInfo("INTERFACE_CUSTOM_HOUSE").getPath(), xResolution - (MAP_EDGE_MARGIN_WIDTH * 2) - 2 * CITY_MULTI_TAB_SIZE, CITY_TITLE_BAR_HEIGHT + CITY_VIEW_BOX_HEIGHT_AND_WIDTH - (MAP_EDGE_MARGIN_WIDTH * 2) + (STACK_BAR_HEIGHT * 3 / 2) + (MAP_EDGE_MARGIN_WIDTH / 2)+(CITY_MULTI_TAB_SIZE / 2), CITY_MULTI_TAB_SIZE, CITY_MULTI_TAB_SIZE, WidgetTypes.WIDGET_CUSTOM_HOUSE, -1, -1)
@@ -2093,7 +2096,22 @@ class CvMainInterface:
 			
 			if (pHeadSelectedCity.getPopulation() == 0): # TAC abandon city
 				return # TAC abandon city- Required to correct graphical bugginess when viewing a pop 0 city
-			
+
+			# expert queue - start: experts queued for this city's buildings and fields (small indicator icons)
+			ExpertQueueBuildings = {}
+			ExpertQueuePlots = {}
+			pQueuePlayer = gc.getPlayer(pHeadSelectedCity.getOwner())
+			for iQueueIndex in range(pQueuePlayer.getExpertQueueSize()):
+				if pQueuePlayer.getExpertQueueCity(iQueueIndex) == pHeadSelectedCity.getID():
+					iQueueProfession = pQueuePlayer.getExpertQueueProfession(iQueueIndex)
+					if iQueueProfession >= 0:
+						iQueueUnit = pQueuePlayer.getExpertQueueUnit(iQueueIndex)
+						if gc.getProfessionInfo(iQueueProfession).isWorkPlot():
+							ExpertQueuePlots.setdefault(pQueuePlayer.getExpertQueuePlot(iQueueIndex), []).append(iQueueUnit)
+						else:
+							ExpertQueueBuildings.setdefault(gc.getProfessionInfo(iQueueProfession).getSpecialBuilding(), []).append(iQueueUnit)
+			# expert queue - end
+
 			if (pHeadSelectedCity and CyInterface().getShowInterface() == InterfaceVisibility.INTERFACE_SHOW):
 				for iPlotIndex in range(gc.getNUM_CITY_PLOTS()):
 					# removed an if statement. Added a bogus one to avoid touching all lines due to indenting
@@ -2144,6 +2162,14 @@ class CvMainInterface:
 								szName = "WorkerSlot" + str(iPlotIndex)
 								screen.addDDSGFC(szName, ArtFileMgr.getInterfaceArtInfo("INTERFACE_CITIZEN_SLOT").getPath(), int(screenPosition.x), int(screenPosition.y) - ButtonSize / 2, ButtonSize / 2, ButtonSize, WidgetTypes.WIDGET_ASSIGN_CITIZEN_TO_PLOT, iPlotIndex, -1)
 								CitizenHideList.append(szName)
+
+							# expert queue - start: small icon of the expert queued for this field
+							if ExpertQueuePlots.has_key(iPlotIndex):
+								iQueueIconSize = STACK_BAR_HEIGHT * 3 / 2
+								szName = "ExpertQueuePlotIcon" + str(iPlotIndex)
+								screen.addDDSGFC(szName, gc.getUnitInfo(ExpertQueuePlots[iPlotIndex][0]).getButton(), int(screenPosition.x) + ButtonSize / 2, int(screenPosition.y) - ButtonSize / 2, iQueueIconSize, iQueueIconSize, WidgetTypes.WIDGET_EXPERT_QUEUE, -1, -1)
+								CitizenHideList.append(szName)
+							# expert queue - end
 
 		# IN CITY WORKERS
 			pHeadSelectedCity = CyInterface().getHeadSelectedCity()
@@ -2223,6 +2249,15 @@ class CvMainInterface:
 									
 								else:
 									screen.hide("ProductionBox" + str(iSpecialBuildingType))
+
+								# expert queue - start: small icons of the experts queued for this building
+								lQueuedExperts = ExpertQueueBuildings.get(iSpecialBuildingType, [])
+								iQueueIconSize = STACK_BAR_HEIGHT * 3 / 2
+								for iQueueIcon in range(min(len(lQueuedExperts), 4)):
+									szName = "ExpertQueueIcon" + str(iSpecialBuildingType) + "-" + str(iQueueIcon)
+									screen.addDDSGFC(szName, gc.getUnitInfo(lQueuedExperts[iQueueIcon]).getButton(), BUILDING_GRID[iSpecialBuildingType][0] + STACK_BAR_HEIGHT + iQueueIcon * iQueueIconSize, BUILDING_GRID[iSpecialBuildingType][1] + CITY_TITLE_BAR_HEIGHT, iQueueIconSize, iQueueIconSize, WidgetTypes.WIDGET_EXPERT_QUEUE, -1, -1)
+									CitizenHideList.append(szName)
+								# expert queue - end
 
 								ProfessionCount = len(CitizenSpecialBuildingIndexArray[iSpecialBuildingType])
 								for GroupIndex in range(ProfessionCount):

@@ -14628,8 +14628,18 @@ void CvUnit::setYieldStored(int iYieldAmount)
 					{
 						if (isHuman())
 						{
+							// expert queue - start
+							// The player's central expert queue has priority over the city's Teacher List.
+							if (pCity->doExpertQueueGraduation(getID()))
+							{
+								// this student has been converted into the expert and no longer exists
+								return;
+							}
+							// expert queue - end
+
 							// Teacher List - start - Nightinggale
-							CvPlayer& kPlayer = GET_PLAYER(GC.getGameINLINE().getActivePlayer());
+							// expert queue: the affordability check below now uses the city owner (kPlayer above).
+							// It used the active player before, whose gold differs on every machine -> OOS.
 							std::vector<UnitTypes> ordered_units;
 							// make a list of ordered units, where the owner can affort training them.
 							for (UnitTypes eUnitType = FIRST_UNIT; eUnitType < NUM_UNIT_TYPES; ++eUnitType)
@@ -15197,6 +15207,45 @@ bool CvUnit::isColonistLocked() const
 {
 	return m_bColonistLocked;
 }
+
+// expert queue - start
+// Called in synced code right after a queued expert graduated in kSchool. Only gives a go-to
+// order; on arrival (or if the order breaks) the player decides what the unit does.
+void CvUnit::startExpertQueueTrip(CvCity& kSchool, CvCity* pTarget, ProfessionTypes eProfession)
+{
+	if (pTarget == NULL)
+	{
+		// no target colony (soldiers, pioneers, ...): the unit waits in the school city
+		CvWString szBuffer = gDLL->getText("TXT_KEY_EXPERT_QUEUE_GRADUATED_NO_TARGET", getUnitInfo().getTextKeyWide(), kSchool.getNameKey());
+		gDLL->UI().addPlayerMessage(getOwnerINLINE(), false, GC.getEVENT_MESSAGE_TIME(), szBuffer, coord(), "AS2D_CULTUREEXPANDS", MESSAGE_TYPE_MINOR_EVENT, getButton(), COLOR_WHITE, true, true);
+		return;
+	}
+
+	const CvWString szJob = (eProfession != NO_PROFESSION) ? CvWString(GC.getProfessionInfo(eProfession).getDescription()) : gDLL->getText("TXT_KEY_EXPERT_QUEUE_NO_JOB");
+
+	if (pTarget == &kSchool)
+	{
+		CvWString szBuffer = gDLL->getText("TXT_KEY_EXPERT_QUEUE_GRADUATED_HERE", getUnitInfo().getTextKeyWide(), kSchool.getNameKey(), szJob.GetCString());
+		gDLL->UI().addPlayerMessage(getOwnerINLINE(), false, GC.getEVENT_MESSAGE_TIME(), szBuffer, coord(), "AS2D_CULTUREEXPANDS", MESSAGE_TYPE_MINOR_EVENT, getButton(), COLOR_WHITE, true, true);
+		return;
+	}
+
+	if (generatePath(pTarget->plot(), 0, false))
+	{
+		// Appended, not started: human go-to orders execute when the player ends the turn.
+		getGroup()->pushMission(MISSION_MOVE_TO, pTarget->getX_INLINE(), pTarget->getY_INLINE(), 0, true, false);
+
+		CvWString szBuffer = gDLL->getText("TXT_KEY_EXPERT_QUEUE_GRADUATED_HEADING", getUnitInfo().getTextKeyWide(), kSchool.getNameKey(), pTarget->getNameKey(), szJob.GetCString());
+		gDLL->UI().addPlayerMessage(getOwnerINLINE(), false, GC.getEVENT_MESSAGE_TIME(), szBuffer, coord(), "AS2D_CULTUREEXPANDS", MESSAGE_TYPE_MINOR_EVENT, getButton(), COLOR_WHITE, true, true);
+	}
+	else
+	{
+		// no land route (other landmass, blocked): the unit stays in the school city
+		CvWString szBuffer = gDLL->getText("TXT_KEY_EXPERT_QUEUE_GRADUATED_NO_ROUTE", getUnitInfo().getTextKeyWide(), kSchool.getNameKey(), pTarget->getNameKey(), szJob.GetCString());
+		gDLL->UI().addPlayerMessage(getOwnerINLINE(), false, GC.getEVENT_MESSAGE_TIME(), szBuffer, coord(), "AS2D_CULTUREEXPANDS", MESSAGE_TYPE_MINOR_EVENT, getButton(), COLOR_YELLOW, true, true);
+	}
+}
+// expert queue - end
 
 void CvUnit::setColonistLocked(bool bNewValue)
 {

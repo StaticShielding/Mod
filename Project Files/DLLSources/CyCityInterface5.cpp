@@ -33,6 +33,13 @@ void CyCityPythonInterface5(python::class_<CyCity>& x)
 		.def("getPopulationUnitById", &CyCity::getPopulationUnitById, python::return_value_policy<python::manage_new_object>(), "CyUnit* getPopulationUnitById(int)")
 		.def("getPopulationUnitIndex", &CyCity::getPopulationUnitIndex, "int (CyUnit* pUnit)")
 		.def("canTeach", &CyCity::canTeach, "bool (int /*UnitTypes*/ iUnit)")
+		// expert queue - start
+		.def("getSpecialistTuition", &CyCity::getSpecialistTuition, "int (int /*UnitTypes*/ iUnit)")
+		.def("getExpertQueueSkipReason", &CyCity::getExpertQueueSkipReason, "int (int /*UnitTypes*/ iUnit, int iTargetCityID) - 0 = this school can train it now")
+		.def("getExpertMinTeachLevel", &CyCity::getExpertMinTeachLevel, "int ()")
+		.def("getExpertMaxTravelTurns", &CyCity::getExpertMaxTravelTurns, "int () - -1 = unlimited")
+		.def("getExpertTravelTurns", &CyCity::getExpertTravelTurns, "int (int iCityID) - turns on foot from this school, -1 = beyond its limit or no limit (UI only)")
+		// expert queue - end
 		.def("getTeachUnitClass", &CyCity::getTeachUnitClass, "int /*UnitClass*/()")
 		.def("getRebelPercent", &CyCity::getRebelPercent, "int ()")
 		.def("getRebelSentiment", &CyCity::getRebelSentiment, "int ()")

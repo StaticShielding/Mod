@@ -11965,8 +11965,12 @@ bool CvCity::canTradeAway(PlayerTypes eToPlayer) const
 	return true;
 }
 
-bool CvCity::educateStudent(int iUnitId, UnitTypes eUnit)
+bool CvCity::educateStudent(int iUnitId, UnitTypes eUnit, CvUnit** ppNewUnit)
 {
+	if (ppNewUnit != NULL)
+	{
+		*ppNewUnit = NULL;
+	}
 
 	CvUnit* pUnit = getPopulationUnitById(iUnitId);
 	if (pUnit == NULL)
@@ -11991,6 +11995,10 @@ bool CvCity::educateStudent(int iUnitId, UnitTypes eUnit)
 	CvUnit* pLearnUnit = GET_PLAYER(getOwnerINLINE()).initUnit(eUnit, NO_PROFESSION, pUnit->getX_INLINE(), pUnit->getY_INLINE(), pUnit->AI_getUnitAIType());
 	FAssert(pLearnUnit != NULL);
 	pLearnUnit->convert(pUnit, true);
+	if (ppNewUnit != NULL)
+	{
+		*ppNewUnit = pLearnUnit;
+	}
 
 	OOS_LOG_3("Newly educated unit", CvString(getName()).c_str(), getTypeStr(eUnit));
 
@@ -12029,6 +12037,289 @@ bool CvCity::educateStudent(int iUnitId, UnitTypes eUnit)
 
 	return true;
 }
+
+// expert queue - start
+int CvCity::getExpertMinTeachLevel() const
+{
+	return m_iExpertMinTeachLevel;
+}
+
+int CvCity::getExpertMaxTravelTurns() const
+{
+	return m_iExpertMaxTravelTurns;
+}
+
+void CvCity::setExpertSchoolSettings(int iMinTeachLevel, int iMaxTravelTurns)
+{
+	m_iExpertMinTeachLevel = range(iMinTeachLevel, 0, 99);
+	m_iExpertMaxTravelTurns = (iMaxTravelTurns < 0) ? -1 : range(iMaxTravelTurns, 1, 99);
+}
+
+// Travel turns from this city to the owner's cities for a walking colonist (1 move), using the
+// game's movement costs (terrain, roads, rivers). Only cities reached within iMaxTurns are listed;
+// the start city itself is listed with 0 turns.
+// A rough estimate on purpose: units, borders and danger are ignored. The real go-to order uses the
+// unit pathfinder. Reads synced state only and keeps no state, so synced code can call it directly.
+void CvCity::calculateExpertTravelTurns(ExpertTravelList& kResult, int iMaxTurns) const
+{
+	PROFILE_FUNC();
+
+	kResult.clear();
+	kResult.push_back(std::make_pair(getID(), 0));
+
+	// a citizen of this city stands in for the walking colonist (owner, team and unit flags)
+	const CvUnit* pWalker = NULL;
+	for (uint i = 0; i < m_aPopulationUnits.size(); ++i)
+	{
+		if (m_aPopulationUnits[i] != NULL && m_aPopulationUnits[i]->getYield() == NO_YIELD && m_aPopulationUnits[i]->getDomainType() == DOMAIN_LAND)
+		{
+			pWalker = m_aPopulationUnits[i];
+			break;
+		}
+	}
+	if (pWalker == NULL || iMaxTurns <= 0)
+	{
+		return;
+	}
+
+	const CvMap& kMap = GC.getMap();
+	const CvUnitInfo& kWalkerInfo = pWalker->getUnitInfo();
+	const UnitTypes eWalkerType = pWalker->getUnitType();
+	const TeamTypes eTeam = getTeam();
+	const int iMaxMoves = GLOBAL_DEFINE_MOVE_DENOMINATOR;
+	const int iNumPlots = kMap.numPlotsINLINE();
+
+	// best state per plot: fewer turns first, then more moves left
+	std::vector<int> aiTurns(iNumPlots, MAX_INT);
+	std::vector<int> aiMoves(iNumPlots, 0);
+	// open list ordered by (turns, -moves); outdated entries are skipped when popped
+	typedef std::pair<std::pair<int, int>, int> OpenNode;
+	std::priority_queue<OpenNode, std::vector<OpenNode>, std::greater<OpenNode> > open;
+
+	const int iStart = kMap.plotNumINLINE(getX_INLINE(), getY_INLINE());
+	aiTurns[iStart] = 1;
+	aiMoves[iStart] = iMaxMoves;
+	open.push(std::make_pair(std::make_pair(1, -iMaxMoves), iStart));
+
+	while (!open.empty())
+	{
+		const OpenNode kNode = open.top();
+		open.pop();
+		const int iIndex = kNode.second;
+		const int iTurns = kNode.first.first;
+		const int iMoves = -kNode.first.second;
+		if (iTurns != aiTurns[iIndex] || iMoves != aiMoves[iIndex])
+		{
+			continue;
+		}
+		const CvPlot* pFrom = kMap.plotByIndexINLINE(iIndex);
+		for (int iDir = 0; iDir < NUM_DIRECTION_TYPES; ++iDir)
+		{
+			const CvPlot* pTo = plotDirection(pFrom->getX_INLINE(), pFrom->getY_INLINE(), (DirectionTypes)iDir);
+			if (pTo == NULL || !pTo->isRevealed(eTeam, false) || pTo->isImpassable() || !pTo->isValidDomainForAction(eWalkerType)
+				|| kWalkerInfo.getTerrainImpassable(pTo->getTerrainType())
+				|| (pTo->getFeatureType() != NO_FEATURE && kWalkerInfo.getFeatureImpassable(pTo->getFeatureType())))
+			{
+				continue;
+			}
+			// same turn model as the unit pathfinder (pathAdd)
+			int iNewTurns = iTurns;
+			int iNewMoves = iMoves;
+			if (USE_CLASSIC_MOVEMENT_SYSTEM)
+			{
+				if (iNewMoves <= 0)
+				{
+					++iNewTurns;
+					iNewMoves = iMaxMoves;
+				}
+			}
+			else
+			{
+				while (iNewMoves <= 0)
+				{
+					++iNewTurns;
+					iNewMoves += iMaxMoves;
+				}
+			}
+			iNewMoves -= pTo->movementCost(pWalker, pFrom);
+			if (USE_CLASSIC_MOVEMENT_SYSTEM)
+			{
+				iNewMoves = std::max(0, iNewMoves);
+			}
+			if (iNewTurns > iMaxTurns)
+			{
+				continue;
+			}
+			const int iToIndex = kMap.plotNumINLINE(pTo->getX_INLINE(), pTo->getY_INLINE());
+			if (iNewTurns < aiTurns[iToIndex] || (iNewTurns == aiTurns[iToIndex] && iNewMoves > aiMoves[iToIndex]))
+			{
+				aiTurns[iToIndex] = iNewTurns;
+				aiMoves[iToIndex] = iNewMoves;
+				open.push(std::make_pair(std::make_pair(iNewTurns, -iNewMoves), iToIndex));
+			}
+		}
+	}
+
+	const CvPlayer& kOwner = GET_PLAYER(getOwnerINLINE());
+	int iLoop;
+	for (const CvCity* pLoopCity = kOwner.firstCity(&iLoop); pLoopCity != NULL; pLoopCity = kOwner.nextCity(&iLoop))
+	{
+		if (pLoopCity == this)
+		{
+			continue;
+		}
+		const int iIndex = kMap.plotNumINLINE(pLoopCity->getX_INLINE(), pLoopCity->getY_INLINE());
+		if (aiTurns[iIndex] <= iMaxTurns)
+		{
+			kResult.push_back(std::make_pair(pLoopCity->getID(), aiTurns[iIndex]));
+		}
+	}
+}
+
+// UI only (popups, screens, help texts): travel turns to a city within this school's limit,
+// -1 if it is farther away or the school has no limit. Cached for the current game turn;
+// synced code must call calculateExpertTravelTurns instead.
+int CvCity::getExpertTravelTurnsUI(int iCityID) const
+{
+	const int iLimit = getExpertMaxTravelTurns();
+	if (iLimit < 0)
+	{
+		return -1;
+	}
+	const int iNumCities = GET_PLAYER(getOwnerINLINE()).getNumCities();
+	if (m_iExpertTravelCacheTurn != GC.getGameINLINE().getGameTurn() || m_iExpertTravelCacheLimit != iLimit || m_iExpertTravelCacheCities != iNumCities)
+	{
+		calculateExpertTravelTurns(m_aExpertTravelCache, iLimit);
+		m_iExpertTravelCacheTurn = GC.getGameINLINE().getGameTurn();
+		m_iExpertTravelCacheLimit = iLimit;
+		m_iExpertTravelCacheCities = iNumCities;
+	}
+	for (uint i = 0; i < m_aExpertTravelCache.size(); ++i)
+	{
+		if (m_aExpertTravelCache[i].first == iCityID)
+		{
+			return m_aExpertTravelCache[i].second;
+		}
+	}
+	return -1;
+}
+
+// Why this school can't train eUnit for the target city right now (EXPERT_QUEUE_FITS = it can).
+// pTravel: result of calculateExpertTravelTurns (required in synced code), NULL = UI cache (UI only).
+int CvCity::getExpertQueueSkipReason(UnitTypes eUnit, int iTargetCityID, const ExpertTravelList* pTravel) const
+{
+	const CvPlayer& kOwner = GET_PLAYER(getOwnerINLINE());
+
+	const int iPrice = getSpecialistTuition(eUnit);
+	if (iPrice < 0)
+	{
+		return EXPERT_QUEUE_CANNOT_TEACH;
+	}
+	if (GC.getUnitInfo(eUnit).NBMOD_GetTeachLevel() < getExpertMinTeachLevel())
+	{
+		return EXPERT_QUEUE_LEVEL_BLOCKED;
+	}
+	if (iTargetCityID != -1)
+	{
+		if (kOwner.getCity(iTargetCityID) == NULL)
+		{
+			return EXPERT_QUEUE_NO_TARGET_CITY;
+		}
+		if (getExpertMaxTravelTurns() >= 0 && iTargetCityID != getID())
+		{
+			bool bInRange = false;
+			if (pTravel != NULL)
+			{
+				for (uint i = 0; i < pTravel->size() && !bInRange; ++i)
+				{
+					bInRange = ((*pTravel)[i].first == iTargetCityID);
+				}
+			}
+			else
+			{
+				bInRange = (getExpertTravelTurnsUI(iTargetCityID) >= 0);
+			}
+			if (!bInRange)
+			{
+				return EXPERT_QUEUE_TOO_FAR;
+			}
+		}
+	}
+	if (iPrice > kOwner.getGold())
+	{
+		return EXPERT_QUEUE_NO_GOLD;
+	}
+	return EXPERT_QUEUE_FITS;
+}
+
+// Synced: called when a student of a human owner reaches the education threshold.
+// Trains the first queue entry this school can fill. Returns false if none fits.
+bool CvCity::doExpertQueueGraduation(int iStudentId)
+{
+	CvPlayer& kOwner = GET_PLAYER(getOwnerINLINE());
+	if (!kOwner.isHuman())
+	{
+		return false;
+	}
+
+	kOwner.purgeExpertQueue();
+	if (kOwner.getExpertQueueSize() == 0)
+	{
+		return false;
+	}
+
+	// one travel search per graduation, and only if this school has a travel limit
+	ExpertTravelList kTravel;
+	if (getExpertMaxTravelTurns() >= 0)
+	{
+		calculateExpertTravelTurns(kTravel, getExpertMaxTravelTurns());
+	}
+
+	for (int i = 0; i < kOwner.getExpertQueueSize(); ++i)
+	{
+		const CvPlayer::ExpertQueueEntry& kEntry = kOwner.getExpertQueueEntry(i);
+		if (getExpertQueueSkipReason(kEntry.eUnit, kEntry.iCityID, &kTravel) == EXPERT_QUEUE_FITS)
+		{
+			return trainExpertQueueEntry(iStudentId, kEntry.iID);
+		}
+	}
+	return false;
+}
+
+// Synced: trains queue entry iEntryID from this school's student and sends the expert on its way.
+// No level or travel checks (the player may pick any entry by hand); the school must be able to teach it.
+bool CvCity::trainExpertQueueEntry(int iStudentId, int iEntryID)
+{
+	CvPlayer& kOwner = GET_PLAYER(getOwnerINLINE());
+	const int iIndex = kOwner.getExpertQueueIndex(iEntryID);
+	if (iIndex < 0 || getPopulationUnitById(iStudentId) == NULL)
+	{
+		return false;
+	}
+	// copy: the entry is removed from the queue below
+	const CvPlayer::ExpertQueueEntry kEntry = kOwner.getExpertQueueEntry(iIndex);
+	const int iPrice = getSpecialistTuition(kEntry.eUnit);
+	if (iPrice < 0 || iPrice > kOwner.getGold())
+	{
+		return false;
+	}
+
+	CvUnit* pExpert = NULL;
+	if (!educateStudent(iStudentId, kEntry.eUnit, &pExpert))
+	{
+		return false;
+	}
+	kOwner.removeExpertQueueEntry(kEntry.iID);
+	OOS_LOG_3("Expert queue graduation", CvString(getName()).c_str(), getTypeStr(kEntry.eUnit));
+
+	if (pExpert != NULL)
+	{
+		CvCity* pTarget = (kEntry.iCityID != -1) ? kOwner.getCity(kEntry.iCityID) : NULL;
+		pExpert->startExpertQueueTrip(*this, pTarget, kEntry.eProfession);
+	}
+	return true;
+}
+// expert queue - end
 
 /** NBMOD EDU **/
 

@@ -815,6 +815,31 @@ public:
 	int getHighestStoredYieldCityId(YieldTypes eYield) const;
 
 	void doAction(PlayerActionTypes eAction, int iData1, int iData2, int iData3);
+
+	// expert queue - start
+	// Central, ordered list of experts the player wants trained. Synced game state (saved).
+	// Changed only through PLAYER_ACTION_EXPERT_* network actions and graduations in synced code.
+	struct ExpertQueueEntry
+	{
+		int iID;                       // stable ID, never reused; UI commands address entries by ID
+		UnitTypes eUnit;               // expert to train
+		int iCityID;                   // target city, -1 = none (the expert stays in its school city)
+		ProfessionTypes eProfession;   // job in the target city, NO_PROFESSION = just go there (soldiers, pioneers, ...)
+		int iCityPlot;                 // city plot index for field jobs, -1 = any plot
+	};
+	int getExpertQueueSize() const;
+	const ExpertQueueEntry& getExpertQueueEntry(int iIndex) const;
+	int getExpertQueueIndex(int iID) const;
+	int countExpertQueueEntries(int iCityID, ProfessionTypes eProfession, int iCityPlot) const;
+	int getExpertQueueRevision() const;
+	bool isExpertQueueTeachable(UnitTypes eUnit) const;
+	UnitTypes getExpertUnitForProfession(ProfessionTypes eProfession) const;
+	void addExpertQueueEntry(UnitTypes eUnit, int iCityID, ProfessionTypes eProfession, int iCityPlot);
+	void removeExpertQueueEntry(int iID);
+	void moveExpertQueueEntry(int iID, int iDelta);
+	void purgeExpertQueue();
+	// expert queue - end
+
 	int getTradeYieldAmount(YieldTypes eYield, CvUnit* pTransport) const;
 	void setCityBillboardDirty(bool bNewValue);
 	bool isEurope() const;
@@ -1062,6 +1087,12 @@ protected:
 	bool m_bFoundedFirstCity;
 	bool m_bStrike;
 	bool m_bTaxMigrationDone; // kings only: per-colony tax savegame migration already ran
+	// expert queue - start
+	std::vector<ExpertQueueEntry> m_aExpertQueue;
+	int m_iExpertQueueNextID;
+	int m_iExpertQueueRevision; // UI refresh counter only. Not saved, never read by game logic.
+	void changeExpertQueueRevision();
+	// expert queue - end
 	bool m_bHuman;
 	// R&R, ray, Bargaining - START
 	EnumMap<PlayerTypes, bool> m_em_bWillingToBargain;

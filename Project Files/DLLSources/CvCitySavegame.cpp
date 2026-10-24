@@ -49,6 +49,11 @@
 	const int defaultAutoTradeImportCapFactor = 10;
 	// auto domestic trade - end
 
+	// expert queue - start
+	const int defaultExpertMinTeachLevel = 0;
+	const int defaultExpertMaxTravelTurns = -1;
+	// expert queue - end
+
 	const bool defaultStirredUp = false; // R&R, ray , Stirring Up Natives
 	const bool defaultNeverLost = true;
 	const bool defaultBombarded = false;
@@ -199,6 +204,11 @@ enum SavegameVariableTypes
 	CitySave_AutoImportLimit,
 	// auto domestic trade - end
 
+	// expert queue - start
+	CitySave_ExpertMinTeachLevel,
+	CitySave_ExpertMaxTravelTurns,
+	// expert queue - end
+
 	NUM_CITYSAVE_ENUM_VALUES,
 };
 
@@ -333,6 +343,11 @@ const char* getSavedEnumNameCity(SavegameVariableTypes eType)
 		case CitySave_AutoMarketMaintain: return "CitySave_AutoMarketMaintain";
 		case CitySave_AutoImportLimit: return "CitySave_AutoImportLimit";
 		// auto domestic trade - end
+
+		// expert queue - start
+		case CitySave_ExpertMinTeachLevel: return "CitySave_ExpertMinTeachLevel";
+		case CitySave_ExpertMaxTravelTurns: return "CitySave_ExpertMaxTravelTurns";
+		// expert queue - end
 	}
 	FAssertMsg(0, "Missing case");
 	return "";
@@ -437,6 +452,15 @@ void CvCity::resetSavedData(int iID, PlayerTypes eOwner, Coordinates resetCoord,
 	m_em_iAutoMarketMaintain.reset();
 	m_em_iAutoImportLimit.reset();
 	// auto domestic trade - end
+
+	// expert queue - start
+	m_iExpertMinTeachLevel = defaultExpertMinTeachLevel;
+	m_iExpertMaxTravelTurns = defaultExpertMaxTravelTurns;
+	m_iExpertTravelCacheTurn = -1; // UI cache, not saved
+	m_iExpertTravelCacheLimit = -1;
+	m_iExpertTravelCacheCities = -1;
+	m_aExpertTravelCache.clear();
+	// expert queue - end
 
 	m_eMissionaryPlayer = defaultMissionaryPlayer;
 	m_eTradePostPlayer = defaultTradePostPlayer; // WTP, ray, Native Trade Posts - START
@@ -639,6 +663,11 @@ void CvCity::read(CvSavegameReader reader)
 		case CitySave_AutoMarketMaintain                         : reader.Read(m_em_iAutoMarketMaintain)                    ; break;
 		case CitySave_AutoImportLimit                            : reader.Read(m_em_iAutoImportLimit)                       ; break;
 		// auto domestic trade - end
+
+		// expert queue - start
+		case CitySave_ExpertMinTeachLevel                        : reader.Read(m_iExpertMinTeachLevel)                      ; break;
+		case CitySave_ExpertMaxTravelTurns                       : reader.Read(m_iExpertMaxTravelTurns)                     ; break;
+		// expert queue - end
 		}
 	}
 
@@ -756,6 +785,11 @@ void CvCity::write(CvSavegameWriter writer)
 	writer.Write(CitySave_AutoMarketMaintain, m_em_iAutoMarketMaintain);
 	writer.Write(CitySave_AutoImportLimit, m_em_iAutoImportLimit);
 	// auto domestic trade - end
+
+	// expert queue - start
+	writer.Write(CitySave_ExpertMinTeachLevel, m_iExpertMinTeachLevel, defaultExpertMinTeachLevel);
+	writer.Write(CitySave_ExpertMaxTravelTurns, m_iExpertMaxTravelTurns, defaultExpertMaxTravelTurns);
+	// expert queue - end
 
 	writer.Write(CitySave_MissionaryPlayer, m_eMissionaryPlayer, defaultMissionaryPlayer);
 	writer.Write(CitySave_TradePostPlayer, m_eTradePostPlayer, defaultTradePostPlayer); // WTP, ray, Native Trade Posts - START

@@ -1190,6 +1190,33 @@ bool CyCity::canTeach(int iUnit) const
 	return m_pCity ? m_pCity->canTeach(static_cast<UnitTypes>(iUnit)) : false;
 }
 
+// expert queue - start
+int CyCity::getSpecialistTuition(int iUnit) const
+{
+	return m_pCity ? m_pCity->getSpecialistTuition(static_cast<UnitTypes>(iUnit)) : -1;
+}
+
+int CyCity::getExpertQueueSkipReason(int iUnit, int iTargetCityID) const
+{
+	return m_pCity ? m_pCity->getExpertQueueSkipReason(static_cast<UnitTypes>(iUnit), iTargetCityID, NULL) : CvCity::EXPERT_QUEUE_CANNOT_TEACH;
+}
+
+int CyCity::getExpertMinTeachLevel() const
+{
+	return m_pCity ? m_pCity->getExpertMinTeachLevel() : 0;
+}
+
+int CyCity::getExpertMaxTravelTurns() const
+{
+	return m_pCity ? m_pCity->getExpertMaxTravelTurns() : -1;
+}
+
+int CyCity::getExpertTravelTurns(int iCityID) const
+{
+	return m_pCity ? m_pCity->getExpertTravelTurnsUI(iCityID) : -1;
+}
+// expert queue - end
+
 int CyCity::getTeachUnitClass()
 {
 	return m_pCity ? m_pCity->getTeachUnitClass() : -1;

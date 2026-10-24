@@ -222,6 +222,8 @@
 		<ButtonPopupType>BUTTONPOPUP_DESYNC_LOG_COMPLETE</ButtonPopupType>
 		<ButtonPopupType>BUTTONPOPUP_NETWORK_OOS_MENU</ButtonPopupType>
 		<!-- OOS hunting tools END -->
+		<ButtonPopupType>BUTTONPOPUP_EXPERT_QUEUE_JOB</ButtonPopupType> <!-- expert queue -->
+		<ButtonPopupType>BUTTONPOPUP_EXPERT_QUEUE_PICK</ButtonPopupType> <!-- expert queue -->
 	</ButtonPopupTypes>
 	<WidgetTypes>
 		<!-- vanilla widgets are script inserted to ensure exe compatibility -->
@@ -269,6 +271,8 @@
 		<WidgetType>WIDGET_XML_ZERO</WidgetType>
 		<WidgetType>WIDGET_XML_UP</WidgetType>
 		<!-- xml editor end -->
+
+		<WidgetType>WIDGET_EXPERT_QUEUE</WidgetType> <!-- expert queue -->
 
 	</WidgetTypes>
 	<FontSymbols>

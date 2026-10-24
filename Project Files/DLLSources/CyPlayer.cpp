@@ -1679,6 +1679,58 @@ CyInfoArray* CyPlayer::getTeachUnitTypes(int iTeachLevel) const
 	return new CyInfoArray(em);
 }
 
+// expert queue - start
+int CyPlayer::getExpertQueueSize() const
+{
+	return m_pPlayer ? m_pPlayer->getExpertQueueSize() : 0;
+}
+
+int CyPlayer::getExpertQueueEntryID(int iIndex) const
+{
+	return (m_pPlayer && iIndex >= 0 && iIndex < m_pPlayer->getExpertQueueSize()) ? m_pPlayer->getExpertQueueEntry(iIndex).iID : -1;
+}
+
+int CyPlayer::getExpertQueueUnit(int iIndex) const
+{
+	return (m_pPlayer && iIndex >= 0 && iIndex < m_pPlayer->getExpertQueueSize()) ? (int)m_pPlayer->getExpertQueueEntry(iIndex).eUnit : -1;
+}
+
+int CyPlayer::getExpertQueueCity(int iIndex) const
+{
+	return (m_pPlayer && iIndex >= 0 && iIndex < m_pPlayer->getExpertQueueSize()) ? m_pPlayer->getExpertQueueEntry(iIndex).iCityID : -1;
+}
+
+int CyPlayer::getExpertQueueProfession(int iIndex) const
+{
+	return (m_pPlayer && iIndex >= 0 && iIndex < m_pPlayer->getExpertQueueSize()) ? (int)m_pPlayer->getExpertQueueEntry(iIndex).eProfession : -1;
+}
+
+int CyPlayer::getExpertQueuePlot(int iIndex) const
+{
+	return (m_pPlayer && iIndex >= 0 && iIndex < m_pPlayer->getExpertQueueSize()) ? m_pPlayer->getExpertQueueEntry(iIndex).iCityPlot : -1;
+}
+
+int CyPlayer::countExpertQueueEntries(int iCityID, int iProfession, int iCityPlot) const
+{
+	return m_pPlayer ? m_pPlayer->countExpertQueueEntries(iCityID, (ProfessionTypes)iProfession, iCityPlot) : 0;
+}
+
+int CyPlayer::getExpertQueueRevision() const
+{
+	return m_pPlayer ? m_pPlayer->getExpertQueueRevision() : 0;
+}
+
+bool CyPlayer::isExpertQueueTeachable(int iUnit) const
+{
+	return m_pPlayer ? m_pPlayer->isExpertQueueTeachable((UnitTypes)iUnit) : false;
+}
+
+int CyPlayer::getExpertUnitForProfession(int iProfession) const
+{
+	return m_pPlayer ? (int)m_pPlayer->getExpertUnitForProfession((ProfessionTypes)iProfession) : -1;
+}
+// expert queue - end
+
 int CyPlayer::getMaxTeachLevel() const
 {
 	int iLevel = 0;

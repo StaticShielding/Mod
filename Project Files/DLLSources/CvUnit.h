@@ -753,6 +753,12 @@ public:
 	bool isColonistLocked() const;
 	void setColonistLocked(bool bNewValue);
 
+	// expert queue - start
+	// Gives a freshly trained expert a go-to order to the colony it was queued for. Nothing is stored:
+	// on arrival (or if the order breaks) the player decides what the unit does.
+	void startExpertQueueTrip(CvCity& kSchool, CvCity* pTarget, ProfessionTypes eProfession);
+	// expert queue - end
+
 	// < JAnimals Mod Start >
 	bool isBarbarian() const;
 	void setBarbarian(bool bNewValue);

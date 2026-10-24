@@ -75,6 +75,8 @@ private:
 	bool launchYieldImportExportPopup(CvPopup* pPopup, CvPopupInfo &info);
 	// Teacher List - start - Nightinggale
 	bool launchTeacherListPopup(CvPopup* pPopup, CvPopupInfo &info);
+	bool launchExpertQueueJobPopup(CvPopup* pPopup, CvPopupInfo &info); // expert queue
+	bool launchExpertQueuePickPopup(CvPopup* pPopup, CvPopupInfo &info); // expert queue
 	// Teacher List - end - Nightinggale
 	// R&R, Robert Surcouf, Custom House Popup-Screen START
 	bool launchCustomHousePopup(CvPopup* pPopup, CvPopupInfo &info);

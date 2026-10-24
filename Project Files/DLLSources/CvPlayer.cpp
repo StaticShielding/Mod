@@ -2254,6 +2254,8 @@ void CvPlayer::doTurn()
 	}
 	// R&R  Abandon City, ray END
 
+	purgeExpertQueue(); // expert queue: drop entries for colonies that were lost
+
 	// R&R, Little Extra Native Income, ray START
 	if (isNative())
 	{
@@ -19120,11 +19122,235 @@ void CvPlayer::doAction(PlayerActionTypes eAction, int iData1, int iData2, int i
 	case PLAYER_ACTION_UPDATE_NATIVE_BARGAIN_EFFECT:
 		applyBargainOutcome((PlayerTypes)iData1, iData2, iData3);
 		break;
+
+	// expert queue - start
+	case PLAYER_ACTION_EXPERT_QUEUE_ADD:
+		{
+			const ProfessionTypes eProfession = (ProfessionTypes)iData2;
+			if (getCity(iData1) != NULL && eProfession > NO_PROFESSION && eProfession < NUM_PROFESSION_TYPES)
+			{
+				const CvProfessionInfo& kProfession = GC.getProfessionInfo(eProfession);
+				const UnitTypes eUnit = getExpertUnitForProfession(eProfession);
+				if (eUnit != NO_UNIT && kProfession.isCitizen())
+				{
+					int iCityPlot = -1;
+					if (kProfession.isWorkPlot() && iData3 > CITY_HOME_PLOT && iData3 < NUM_CITY_PLOTS)
+					{
+						iCityPlot = iData3;
+					}
+					addExpertQueueEntry(eUnit, iData1, eProfession, iCityPlot);
+				}
+			}
+		}
+		break;
+	case PLAYER_ACTION_EXPERT_QUEUE_ADD_FREE:
+		// no job: soldiers, pioneers, ... with an optional target colony (iData2, -1 = none)
+		if (iData2 == -1 || getCity(iData2) != NULL)
+		{
+			addExpertQueueEntry((UnitTypes)iData1, iData2, NO_PROFESSION, -1);
+		}
+		break;
+	case PLAYER_ACTION_EXPERT_QUEUE_REMOVE:
+		removeExpertQueueEntry(iData1);
+		break;
+	case PLAYER_ACTION_EXPERT_QUEUE_MOVE:
+		moveExpertQueueEntry(iData1, iData2);
+		break;
+	case PLAYER_ACTION_EXPERT_QUEUE_EDUCATE:
+		{
+			// the player picked a queue entry by hand for a graduating student (school city, student, entry ID)
+			CvCity* pCity = getCity(iData1);
+			if (pCity != NULL && isHuman())
+			{
+				pCity->trainExpertQueueEntry(iData2, iData3);
+			}
+		}
+		break;
+	case PLAYER_ACTION_EXPERT_SCHOOL_SETTINGS:
+		{
+			CvCity* pCity = getCity(iData1);
+			if (pCity != NULL)
+			{
+				pCity->setExpertSchoolSettings(iData2, iData3);
+				changeExpertQueueRevision();
+			}
+		}
+		break;
+	// expert queue - end
+
 	default:
 		FAssertMsg(false, "Unknown action");
 		break;
 	}
 }
+
+// expert queue - start
+static const int MAX_EXPERT_QUEUE_SIZE = 200;
+
+int CvPlayer::getExpertQueueSize() const
+{
+	return (int)m_aExpertQueue.size();
+}
+
+const CvPlayer::ExpertQueueEntry& CvPlayer::getExpertQueueEntry(int iIndex) const
+{
+	FAssert(iIndex >= 0 && iIndex < getExpertQueueSize());
+	return m_aExpertQueue[iIndex];
+}
+
+int CvPlayer::getExpertQueueIndex(int iID) const
+{
+	for (int i = 0; i < getExpertQueueSize(); ++i)
+	{
+		if (m_aExpertQueue[i].iID == iID)
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+int CvPlayer::countExpertQueueEntries(int iCityID, ProfessionTypes eProfession, int iCityPlot) const
+{
+	// NO_PROFESSION matches every job, iCityPlot -1 matches every plot
+	int iCount = 0;
+	for (int i = 0; i < getExpertQueueSize(); ++i)
+	{
+		const ExpertQueueEntry& kEntry = m_aExpertQueue[i];
+		if (kEntry.iCityID == iCityID
+			&& (eProfession == NO_PROFESSION || kEntry.eProfession == eProfession)
+			&& (iCityPlot == -1 || kEntry.iCityPlot == iCityPlot))
+		{
+			++iCount;
+		}
+	}
+	return iCount;
+}
+
+int CvPlayer::getExpertQueueRevision() const
+{
+	return m_iExpertQueueRevision;
+}
+
+void CvPlayer::changeExpertQueueRevision()
+{
+	// only tells the UI to redraw; never used by game logic, so it can't cause desyncs
+	++m_iExpertQueueRevision;
+	if (getID() == GC.getGameINLINE().getActivePlayer())
+	{
+		gDLL->getInterfaceIFace()->setDirty(CitizenButtons_DIRTY_BIT, true);
+	}
+}
+
+bool CvPlayer::isExpertQueueTeachable(UnitTypes eUnit) const
+{
+	if (eUnit <= NO_UNIT || eUnit >= NUM_UNIT_TYPES)
+	{
+		return false;
+	}
+	// teach levels 1-3 are the schools; non-experts (free colonists, servants, ...) have 100+
+	const int iLevel = GC.getUnitInfo(eUnit).NBMOD_GetTeachLevel();
+	return iLevel > 0 && iLevel < 100 && CivEffect().canUseUnit(eUnit);
+}
+
+UnitTypes CvPlayer::getExpertUnitForProfession(ProfessionTypes eProfession) const
+{
+	if (eProfession <= NO_PROFESSION || eProfession >= NUM_PROFESSION_TYPES)
+	{
+		return NO_UNIT;
+	}
+	const int iUnitClass = GC.getProfessionInfo(eProfession).LbD_getExpert();
+	if (iUnitClass < 0 || iUnitClass >= GC.getNumUnitClassInfos())
+	{
+		return NO_UNIT;
+	}
+	const UnitTypes eUnit = getUnitType((UnitClassTypes)iUnitClass);
+	return isExpertQueueTeachable(eUnit) ? eUnit : NO_UNIT;
+}
+
+void CvPlayer::addExpertQueueEntry(UnitTypes eUnit, int iCityID, ProfessionTypes eProfession, int iCityPlot)
+{
+	if (!isHuman() || !isExpertQueueTeachable(eUnit) || getExpertQueueSize() >= MAX_EXPERT_QUEUE_SIZE)
+	{
+		return;
+	}
+	ExpertQueueEntry kEntry;
+	kEntry.iID = m_iExpertQueueNextID++;
+	kEntry.eUnit = eUnit;
+	kEntry.iCityID = iCityID;
+	kEntry.eProfession = (iCityID != -1) ? eProfession : NO_PROFESSION;
+	kEntry.iCityPlot = (kEntry.eProfession != NO_PROFESSION) ? iCityPlot : -1;
+	m_aExpertQueue.push_back(kEntry);
+	OOS_LOG_3("Expert queue add", getTypeStr(eUnit), iCityID);
+	changeExpertQueueRevision();
+}
+
+void CvPlayer::removeExpertQueueEntry(int iID)
+{
+	if (iID == -1)
+	{
+		if (!m_aExpertQueue.empty())
+		{
+			m_aExpertQueue.clear();
+			changeExpertQueueRevision();
+		}
+		return;
+	}
+	const int iIndex = getExpertQueueIndex(iID);
+	if (iIndex >= 0)
+	{
+		m_aExpertQueue.erase(m_aExpertQueue.begin() + iIndex);
+		changeExpertQueueRevision();
+	}
+}
+
+void CvPlayer::moveExpertQueueEntry(int iID, int iDelta)
+{
+	const int iIndex = getExpertQueueIndex(iID);
+	if (iIndex < 0)
+	{
+		return;
+	}
+	// clamp without overflow (the UI sends large values for "to top"/"to bottom")
+	int iNewIndex = iIndex;
+	if (iDelta < 0)
+	{
+		iNewIndex = (iDelta <= -iIndex) ? 0 : iIndex + iDelta;
+	}
+	else if (iDelta > 0)
+	{
+		const int iLast = getExpertQueueSize() - 1;
+		iNewIndex = (iDelta >= iLast - iIndex) ? iLast : iIndex + iDelta;
+	}
+	if (iNewIndex == iIndex)
+	{
+		return;
+	}
+	const ExpertQueueEntry kEntry = m_aExpertQueue[iIndex];
+	m_aExpertQueue.erase(m_aExpertQueue.begin() + iIndex);
+	m_aExpertQueue.insert(m_aExpertQueue.begin() + iNewIndex, kEntry);
+	changeExpertQueueRevision();
+}
+
+void CvPlayer::purgeExpertQueue()
+{
+	// drop entries whose target city is gone (razed, captured, traded)
+	bool bChanged = false;
+	for (int i = getExpertQueueSize() - 1; i >= 0; --i)
+	{
+		if (m_aExpertQueue[i].iCityID != -1 && getCity(m_aExpertQueue[i].iCityID) == NULL)
+		{
+			m_aExpertQueue.erase(m_aExpertQueue.begin() + i);
+			bChanged = true;
+		}
+	}
+	if (bChanged)
+	{
+		changeExpertQueueRevision();
+	}
+}
+
+// expert queue - end
 
 int CvPlayer::getTradeYieldAmount(YieldTypes eYield, CvUnit* pTransport) const
 {

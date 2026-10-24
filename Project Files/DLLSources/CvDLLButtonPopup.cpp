@@ -750,6 +750,16 @@ void CvDLLButtonPopup::OnOkClicked(CvPopup* pPopup, PopupReturn *pPopupReturn, C
 				gDLL->getInterfaceIFace()->addPopup(pInfo, GC.getGameINLINE().getActivePlayer(), false, true);
 			}
 		}
+		else if (pPopupReturn->getButtonClicked() == GC.getNumUnitInfos() + 1)
+		{
+			// expert queue: "wait one turn" - the student keeps studying and the queue is checked again next turn
+		}
+		else if (pPopupReturn->getButtonClicked() == GC.getNumUnitInfos() + 2)
+		{
+			// expert queue: "select from the expert queue" - same city and student
+			CvPopupInfo* pInfo = new CvPopupInfo(BUTTONPOPUP_EXPERT_QUEUE_PICK, info.getData1(), info.getData2());
+			gDLL->getInterfaceIFace()->addPopup(pInfo, GC.getGameINLINE().getActivePlayer(), true, true);
+		}
 		else if (pPopupReturn->getButtonClicked() >= 0)
 		{
 			gDLL->sendDoTask(info.getData1(), TASK_EDUCATE, info.getData2(), pPopupReturn->getButtonClicked(), false, false, false, false);
@@ -1271,6 +1281,61 @@ void CvDLLButtonPopup::OnOkClicked(CvPopup* pPopup, PopupReturn *pPopupReturn, C
 		break;
 
 	// Teacher List - start - Nightinggale
+	// expert queue - start
+	case BUTTONPOPUP_EXPERT_QUEUE_PICK:
+		if (pPopupReturn->getButtonClicked() == MAX_INT)
+		{
+			// back to the normal education choice
+			CvPopupInfo* pInfo = new CvPopupInfo(BUTTONPOPUP_CHOOSE_EDUCATION, info.getData1(), info.getData2());
+			gDLL->getInterfaceIFace()->addPopup(pInfo, GC.getGameINLINE().getActivePlayer(), true, true);
+		}
+		else if (pPopupReturn->getButtonClicked() >= 0)
+		{
+			// button ID = queue entry ID; the synced side checks everything again
+			gDLL->sendPlayerAction(GC.getGameINLINE().getActivePlayer(), PLAYER_ACTION_EXPERT_QUEUE_EDUCATE, info.getData1(), info.getData2(), pPopupReturn->getButtonClicked());
+		}
+		break;
+
+	case BUTTONPOPUP_EXPERT_QUEUE_JOB:
+		{
+			// Make the queue entries for this job spot match the spinners: add missing ones, remove the newest extra ones.
+			const PlayerTypes ePlayer = GC.getGameINLINE().getActivePlayer();
+			const CvPlayer& kPlayer = GET_PLAYER(ePlayer);
+			const CvCity* pCity = kPlayer.getCity(info.getData1());
+			if (pCity == NULL)
+			{
+				break;
+			}
+			const int iCityPlot = info.getData3(); // -1 for building jobs
+			for (ProfessionTypes eProfession = FIRST_PROFESSION; eProfession < NUM_PROFESSION_TYPES; ++eProfession)
+			{
+				const int iWanted = pPopupReturn->getSpinnerWidgetValue(eProfession);
+				if (iWanted < 0)
+				{
+					continue; // no spinner for this job (widgets that don't exist read -1)
+				}
+				std::vector<int> aiIDs;
+				for (int i = 0; i < kPlayer.getExpertQueueSize(); ++i)
+				{
+					const CvPlayer::ExpertQueueEntry& kEntry = kPlayer.getExpertQueueEntry(i);
+					if (kEntry.iCityID == pCity->getID() && kEntry.eProfession == eProfession && kEntry.iCityPlot == iCityPlot)
+					{
+						aiIDs.push_back(kEntry.iID);
+					}
+				}
+				for (int i = (int)aiIDs.size(); i < iWanted; ++i)
+				{
+					gDLL->sendPlayerAction(ePlayer, PLAYER_ACTION_EXPERT_QUEUE_ADD, pCity->getID(), eProfession, iCityPlot);
+				}
+				for (int i = (int)aiIDs.size() - 1; i >= iWanted; --i)
+				{
+					gDLL->sendPlayerAction(ePlayer, PLAYER_ACTION_EXPERT_QUEUE_REMOVE, aiIDs[i], -1, -1);
+				}
+			}
+		}
+		break;
+	// expert queue - end
+
 	case BUTTONPOPUP_TEACHER_LIST:
 		{
 			CvPlayer& kPlayer = GET_PLAYER(GC.getGameINLINE().getActivePlayer());
@@ -1758,6 +1823,14 @@ bool CvDLLButtonPopup::launchButtonPopup(CvPopup* pPopup, CvPopupInfo &info)
 		bLaunched = launchTeacherListPopup(pPopup, info);
 		break;
 	// Teacher List - end - Nightinggale
+	// expert queue - start
+	case BUTTONPOPUP_EXPERT_QUEUE_JOB:
+		bLaunched = launchExpertQueueJobPopup(pPopup, info);
+		break;
+	case BUTTONPOPUP_EXPERT_QUEUE_PICK:
+		bLaunched = launchExpertQueuePickPopup(pPopup, info);
+		break;
+	// expert queue - end
 	// R&R, Robert Surcouf, Custom House Popup-Screen START
 	case BUTTONPOPUP_CUSTOM_HOUSE:
 		bLaunched = launchCustomHousePopup(pPopup, info);
@@ -2240,6 +2313,43 @@ bool CvDLLButtonPopup::launchEducationPopup(CvPopup* pPopup, CvPopupInfo &info)
 	}
 
 	CvWString szText = gDLL->getText("TXT_KEY_CHOOSE_SPECIALTY", pUnit->getNameOrProfessionKey(), pCity->getNameKey());
+
+	// expert queue: explain why the queued experts couldn't be trained here
+	const bool bExpertQueue = kPlayer.getExpertQueueSize() > 0;
+	if (bExpertQueue)
+	{
+		szText += NEWLINE;
+		szText += gDLL->getText("TXT_KEY_EXPERT_QUEUE_POPUP_NONE_FITS");
+		const int iMaxLines = 6;
+		for (int i = 0; i < kPlayer.getExpertQueueSize() && i < iMaxLines; ++i)
+		{
+			const CvPlayer::ExpertQueueEntry& kEntry = kPlayer.getExpertQueueEntry(i);
+			const CvCity* pTarget = (kEntry.iCityID != -1) ? kPlayer.getCity(kEntry.iCityID) : NULL;
+			CvWString szReason;
+			switch (pCity->getExpertQueueSkipReason(kEntry.eUnit, kEntry.iCityID, NULL))
+			{
+			case CvCity::EXPERT_QUEUE_CANNOT_TEACH: szReason = gDLL->getText("TXT_KEY_EXPERT_QUEUE_REASON_CANNOT_TEACH"); break;
+			case CvCity::EXPERT_QUEUE_LEVEL_BLOCKED: szReason = gDLL->getText("TXT_KEY_EXPERT_QUEUE_REASON_LEVEL"); break;
+			case CvCity::EXPERT_QUEUE_TOO_FAR: szReason = gDLL->getText("TXT_KEY_EXPERT_QUEUE_REASON_TOO_FAR"); break;
+			case CvCity::EXPERT_QUEUE_NO_GOLD: szReason = gDLL->getText("TXT_KEY_EXPERT_QUEUE_REASON_GOLD", pCity->getSpecialistTuition(kEntry.eUnit)); break;
+			default: szReason = gDLL->getText("TXT_KEY_EXPERT_QUEUE_REASON_OTHER"); break;
+			}
+			szText += NEWLINE;
+			if (pTarget != NULL)
+			{
+				szText += gDLL->getText("TXT_KEY_EXPERT_QUEUE_POPUP_ENTRY_CITY", GC.getUnitInfo(kEntry.eUnit).getTextKeyWide(), pTarget->getNameKey(), szReason.GetCString());
+			}
+			else
+			{
+				szText += gDLL->getText("TXT_KEY_EXPERT_QUEUE_POPUP_ENTRY", GC.getUnitInfo(kEntry.eUnit).getTextKeyWide(), szReason.GetCString());
+			}
+		}
+		if (kPlayer.getExpertQueueSize() > iMaxLines)
+		{
+			szText += NEWLINE;
+			szText += gDLL->getText("TXT_KEY_EXPERT_QUEUE_POPUP_MORE", kPlayer.getExpertQueueSize() - iMaxLines);
+		}
+	}
 	gDLL->getInterfaceIFace()->popupSetHeaderString(pPopup, szText, DLL_FONT_LEFT_JUSTIFY);
 
 	int iNumUnits = 0;
@@ -2261,13 +2371,20 @@ bool CvDLLButtonPopup::launchEducationPopup(CvPopup* pPopup, CvPopupInfo &info)
 		}
 	}
 
-	if (iNumUnits <= 1)
+	// expert queue: with queued experts waiting, always ask (the player may prefer to wait a turn)
+	if (iNumUnits == 0 || (iNumUnits == 1 && !bExpertQueue))
 	{
 		if (iNumUnits == 1)
 		{
 			gDLL->sendDoTask(info.getData1(), TASK_EDUCATE, info.getData2(), eLastUnit, false, false, false, false);
 		}
 		return false;
+	}
+
+	if (bExpertQueue)
+	{
+		gDLL->getInterfaceIFace()->popupAddGenericButton(pPopup, gDLL->getText("TXT_KEY_EXPERT_QUEUE_POPUP_PICK"), ARTFILEMGR.getInterfaceArtInfo("INTERFACE_TEACHER_LIST")->getPath(), GC.getNumUnitInfos() + 2, WIDGET_GENERAL, -1, -1);
+		gDLL->getInterfaceIFace()->popupAddGenericButton(pPopup, gDLL->getText("TXT_KEY_EXPERT_QUEUE_POPUP_WAIT"), ARTFILEMGR.getInterfaceArtInfo("INTERFACE_TEACHER_LIST")->getPath(), GC.getNumUnitInfos() + 1, WIDGET_GENERAL, -1, -1);
 	}
 
 	gDLL->getInterfaceIFace()->popupAddGenericButton(pPopup, gDLL->getText("TXT_KEY_POPUP_EXAMINE_CITY"), ARTFILEMGR.getInterfaceArtInfo("INTERFACE_BUTTONS_CITYSELECTION")->getPath(), GC.getNumUnitInfos(), WIDGET_GENERAL, -1, -1);
@@ -3560,6 +3677,183 @@ bool CvDLLButtonPopup::launchTeacherListPopup(CvPopup* pPopup, CvPopupInfo &info
 	return true;
 }
 // Teacher List - end - Nightinggale
+
+// expert queue - start
+// Education popup -> "select from the expert queue": every queued expert this school can teach and the
+// player can afford, ignoring the school's level and travel limits. data1 = school city, data2 = student.
+bool CvDLLButtonPopup::launchExpertQueuePickPopup(CvPopup* pPopup, CvPopupInfo &info)
+{
+	const PlayerTypes ePlayer = GC.getGameINLINE().getActivePlayer();
+	if (ePlayer == NO_PLAYER)
+	{
+		return false;
+	}
+	const CvPlayer& kPlayer = GET_PLAYER(ePlayer);
+	const CvCity* pCity = kPlayer.getCity(info.getData1());
+	if (pCity == NULL || pCity->getPopulationUnitById(info.getData2()) == NULL)
+	{
+		return false;
+	}
+
+	gDLL->getInterfaceIFace()->popupSetHeaderString(pPopup, gDLL->getText("TXT_KEY_EXPERT_QUEUE_PICK_HEADER", pCity->getNameKey()), DLL_FONT_LEFT_JUSTIFY);
+
+	int iNumOptions = 0;
+	for (int i = 0; i < kPlayer.getExpertQueueSize(); ++i)
+	{
+		const CvPlayer::ExpertQueueEntry& kEntry = kPlayer.getExpertQueueEntry(i);
+		const int iPrice = pCity->getSpecialistTuition(kEntry.eUnit);
+		if (iPrice < 0 || iPrice > kPlayer.getGold())
+		{
+			continue;
+		}
+		const CvUnitInfo& kUnit = GC.getUnitInfo(kEntry.eUnit);
+		CvWString szText = CvWString::format(L"%d. %s", i + 1, kUnit.getDescription());
+		const CvCity* pTarget = (kEntry.iCityID != -1) ? kPlayer.getCity(kEntry.iCityID) : NULL;
+		if (pTarget != NULL)
+		{
+			szText += CvWString::format(L" -> %s", pTarget->getName().GetCString());
+			if (kEntry.eProfession != NO_PROFESSION)
+			{
+				szText += CvWString::format(L" (%s)", GC.getProfessionInfo(kEntry.eProfession).getDescription());
+			}
+		}
+		if (iPrice > 0)
+		{
+			szText += CvWString::format(L" (%d%c)", iPrice, GC.getSymbolID(GOLD_CHAR));
+		}
+		gDLL->getInterfaceIFace()->popupAddGenericButton(pPopup, szText, kUnit.getButton(), kEntry.iID, WIDGET_PEDIA_JUMP_TO_UNIT, kEntry.eUnit, 1, true, POPUP_LAYOUT_STRETCH, DLL_FONT_LEFT_JUSTIFY);
+		++iNumOptions;
+	}
+
+	if (iNumOptions == 0)
+	{
+		gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, gDLL->getText("TXT_KEY_EXPERT_QUEUE_PICK_NONE"));
+	}
+
+	gDLL->getInterfaceIFace()->popupAddGenericButton(pPopup, gDLL->getText("TXT_KEY_EXPERT_QUEUE_PICK_BACK"), ARTFILEMGR.getInterfaceArtInfo("INTERFACE_BUTTONS_CANCEL")->getPath(), MAX_INT, WIDGET_GENERAL, -1, -1);
+	gDLL->getInterfaceIFace()->popupLaunch(pPopup, false, POPUPSTATE_IMMEDIATE);
+	return true;
+}
+
+// Request experts for one job spot of a city: a building (data2) or a field plot (data3).
+// One row per job possible there, with a spinner for how many experts are queued for it.
+bool CvDLLButtonPopup::launchExpertQueueJobPopup(CvPopup* pPopup, CvPopupInfo &info)
+{
+	const PlayerTypes ePlayer = GC.getGameINLINE().getActivePlayer();
+	if (ePlayer == NO_PLAYER)
+	{
+		return false;
+	}
+	const CvPlayer& kPlayer = GET_PLAYER(ePlayer);
+	const CvCity* pCity = kPlayer.getCity(info.getData1());
+	if (pCity == NULL || !kPlayer.isHuman())
+	{
+		return false;
+	}
+
+	const BuildingTypes eBuilding = (BuildingTypes)info.getData2();
+	const int iCityPlot = info.getData3();
+	const CvPlot* pPlot = NULL;
+	int iMaxPerJob = 1;
+	CvWString szPlace;
+	if (eBuilding > NO_BUILDING && eBuilding < NUM_BUILDING_TYPES)
+	{
+		iMaxPerJob = std::max(1, GC.getBuildingInfo(eBuilding).getMaxWorkers());
+		szPlace = GC.getBuildingInfo(eBuilding).getDescription();
+	}
+	else if (iCityPlot > CITY_HOME_PLOT && iCityPlot < NUM_CITY_PLOTS)
+	{
+		pPlot = pCity->getCityIndexPlot((CityPlotTypes)iCityPlot);
+		if (pPlot == NULL)
+		{
+			return false;
+		}
+		szPlace = gDLL->getText("TXT_KEY_EXPERT_QUEUE_JOB_POPUP_FIELD");
+	}
+	else
+	{
+		return false;
+	}
+
+	gDLL->getInterfaceIFace()->popupSetHeaderString(pPopup, gDLL->getText("TXT_KEY_EXPERT_QUEUE_JOB_POPUP_HEADER", szPlace.GetCString(), pCity->getNameKey()), DLL_FONT_LEFT_JUSTIFY);
+	gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, gDLL->getText("TXT_KEY_EXPERT_QUEUE_JOB_POPUP_BODY"));
+
+	const CvCivilizationInfo& kCiv = GC.getCivilizationInfo(kPlayer.getCivilizationType());
+	int iNumJobs = 0;
+	for (ProfessionTypes eProfession = FIRST_PROFESSION; eProfession < NUM_PROFESSION_TYPES; ++eProfession)
+	{
+		const CvProfessionInfo& kProfession = GC.getProfessionInfo(eProfession);
+		if (!kProfession.isCitizen() || !kCiv.isValidProfession(eProfession))
+		{
+			continue;
+		}
+		const UnitTypes eExpert = kPlayer.getExpertUnitForProfession(eProfession);
+		if (eExpert == NO_UNIT || !kPlayer.isProfessionValid(eProfession, eExpert))
+		{
+			continue;
+		}
+		if (pPlot == NULL)
+		{
+			if (kProfession.isWorkPlot() || kProfession.getSpecialBuilding() != GC.getBuildingInfo(eBuilding).getSpecialBuildingType())
+			{
+				continue;
+			}
+		}
+		else
+		{
+			if (!kProfession.isWorkPlot() || kProfession.isWater() != pPlot->isWater() || kProfession.getNumYieldsProduced() <= 0)
+			{
+				continue;
+			}
+			const YieldTypes eYield = (YieldTypes)kProfession.getYieldsProduced(0);
+			if (eYield == NO_YIELD || pPlot->calculatePotentialYield(eYield, ePlayer, pPlot->getImprovementType(), false, pPlot->getRouteType(), eExpert, true) <= 0)
+			{
+				continue;
+			}
+		}
+
+		// "Expert Weaver - Weaver: (wool) -> (cloth)"
+		CvWString szText = CvWString::format(L"%s - %s:", GC.getUnitInfo(eExpert).getDescription(), kProfession.getDescription());
+		for (int i = 0; i < kProfession.getNumYieldsConsumed(); ++i)
+		{
+			const YieldTypes eYield = (YieldTypes)kProfession.getYieldsConsumed(i);
+			if (eYield != NO_YIELD)
+			{
+				szText += CvWString::format(L" %c", GC.getYieldInfo(eYield).getChar());
+			}
+		}
+		if (kProfession.getNumYieldsConsumed() > 0)
+		{
+			szText += L" ->";
+		}
+		for (int i = 0; i < kProfession.getNumYieldsProduced(); ++i)
+		{
+			const YieldTypes eYield = (YieldTypes)kProfession.getYieldsProduced(i);
+			if (eYield != NO_YIELD)
+			{
+				szText += CvWString::format(L" %c", GC.getYieldInfo(eYield).getChar());
+			}
+		}
+
+		const int iQueued = kPlayer.countExpertQueueEntries(pCity->getID(), eProfession, (pPlot != NULL) ? iCityPlot : -1);
+
+		gDLL->getInterfaceIFace()->popupStartHLayout(pPopup, 0);
+		gDLL->getInterfaceIFace()->popupAddGenericButton(pPopup, L"", GC.getUnitInfo(eExpert).getButton(), -1, WIDGET_PEDIA_JUMP_TO_UNIT, eExpert);
+		gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, szText);
+		gDLL->getInterfaceIFace()->popupCreateSpinBox(pPopup, eProfession, L"", iQueued, 1, std::max(iMaxPerJob, iQueued), 0);
+		gDLL->getInterfaceIFace()->popupEndLayout(pPopup);
+		++iNumJobs;
+	}
+
+	if (iNumJobs == 0)
+	{
+		gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, gDLL->getText("TXT_KEY_EXPERT_QUEUE_JOB_POPUP_NONE"));
+	}
+
+	gDLL->getInterfaceIFace()->popupLaunch(pPopup, true, POPUPSTATE_IMMEDIATE);
+	return true;
+}
+// expert queue - end
 
 // R&R, Robert Surcouf, Custom House Popup-Screen START
 bool CvDLLButtonPopup::launchCustomHousePopup(CvPopup* pPopup, CvPopupInfo &info)

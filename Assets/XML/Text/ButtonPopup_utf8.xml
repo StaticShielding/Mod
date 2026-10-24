@@ -487,4 +487,281 @@
 		<Spanish>Límite de importación (x demanda)</Spanish>
 		<Russian>Лимит импорта (x спрос)</Russian>
 	</TEXT>
+	<!-- expert queue - start -->
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_GRADUATED_NO_TARGET</Tag>
+		<English>%s1 graduated in %s2 and awaits your orders there.</English>
+		<German>%s1 hat in %s2 die Ausbildung abgeschlossen und wartet dort auf Befehle.</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_GRADUATED_HERE</Tag>
+		<English>%s1 graduated in %s2 for this colony (%s3) and awaits your orders there.</English>
+		<German>%s1 hat in %s2 die Ausbildung für diese Kolonie (%s3) abgeschlossen und wartet dort auf Befehle.</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_GRADUATED_HEADING</Tag>
+		<English>%s1 graduated in %s2 and is on the way to %s3 (%s4).</English>
+		<German>%s1 hat in %s2 die Ausbildung abgeschlossen und ist unterwegs nach %s3 (%s4).</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_GRADUATED_NO_ROUTE</Tag>
+		<English>%s1 graduated in %s2 for %s3 (%s4), but cannot get there over land. It awaits your orders in %s2.</English>
+		<German>%s1 hat in %s2 die Ausbildung für %s3 (%s4) abgeschlossen, kann aber nicht über Land dorthin. Er wartet in %s2 auf Befehle.</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_NO_JOB</Tag>
+		<English>no specific job</English>
+		<German>keine bestimmte Arbeit</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_POPUP_NONE_FITS</Tag>
+		<English>[COLOR_HIGHLIGHT_TEXT]Expert queue:[COLOR_REVERT] no queued expert can be trained here right now.</English>
+		<German>[COLOR_HIGHLIGHT_TEXT]Experten-Warteschlange:[COLOR_REVERT] hier kann gerade kein Experte aus der Liste ausgebildet werden.</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_POPUP_ENTRY_CITY</Tag>
+		<English>- %s1 for %s2: %s3</English>
+		<German>- %s1 für %s2: %s3</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_POPUP_ENTRY</Tag>
+		<English>- %s1: %s2</English>
+		<German>- %s1: %s2</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_POPUP_MORE</Tag>
+		<English>... and %d1 more</English>
+		<German>... und %d1 weitere</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_REASON_CANNOT_TEACH</Tag>
+		<English>this school cannot teach it</English>
+		<German>diese Schule kann ihn nicht ausbilden</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_REASON_LEVEL</Tag>
+		<English>below this school's minimum level</English>
+		<German>unter der Mindeststufe dieser Schule</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_REASON_TOO_FAR</Tag>
+		<English>colony too far away for this school (travel time)</English>
+		<German>Kolonie zu weit entfernt für diese Schule (Reisezeit)</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_REASON_GOLD</Tag>
+		<English>not enough gold (%d1[ICON_GOLD])</English>
+		<German>nicht genug Gold (%d1[ICON_GOLD])</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_REASON_OTHER</Tag>
+		<English>not possible</English>
+		<German>nicht möglich</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_POPUP_PICK</Tag>
+		<English>Select from the expert queue... (ignores this school's limits)</English>
+		<German>Aus der Experten-Warteschlange wählen ... (ohne die Grenzen dieser Schule)</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_POPUP_WAIT</Tag>
+		<English>Wait one turn (check the expert queue again next turn)</English>
+		<German>Eine Runde warten (Experten-Warteschlange nächste Runde erneut prüfen)</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_PICK_HEADER</Tag>
+		<English>Choose a queued expert for the student in %s1. The minimum level and the travel limit of this school do not apply here.</English>
+		<German>Wähle einen eingeplanten Experten für den Schüler in %s1. Mindeststufe und Reisezeit-Grenze dieser Schule gelten hier nicht.</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_PICK_NONE</Tag>
+		<English>This school cannot teach any queued expert you can afford.</English>
+		<German>Diese Schule kann keinen eingeplanten Experten ausbilden, den du bezahlen kannst.</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_PICK_BACK</Tag>
+		<English>Back</English>
+		<German>Zurück</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_RIGHT_CLICK_HINT</Tag>
+		<English>[COLOR_HIGHLIGHT_TEXT]Right-click:[COLOR_REVERT] request an expert for this job (%d1 queued here)</English>
+		<German>[COLOR_HIGHLIGHT_TEXT]Rechtsklick:[COLOR_REVERT] Experten für diese Arbeit anfordern (%d1 hier eingeplant)</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_BUTTON_HELP</Tag>
+		<English>[COLOR_HIGHLIGHT_TEXT]Expert Queue[COLOR_REVERT][NEWLINE]Central, ordered list of the experts you want trained. A graduating student becomes the first expert in the list its school can train and walks to the queued colony; there you assign it yourself.[NEWLINE]Right-click a citizen or an empty slot in the colony screen to request an expert for that job.</English>
+		<German>[COLOR_HIGHLIGHT_TEXT]Experten-Warteschlange[COLOR_REVERT][NEWLINE]Zentrale, geordnete Liste der Experten, die ausgebildet werden sollen. Ein Schüler wird nach der Ausbildung zum ersten Experten der Liste, den seine Schule ausbilden kann, und geht in die eingeplante Kolonie; dort setzt du ihn selbst ein.[NEWLINE]Rechtsklick auf einen Einwohner oder einen freien Platz im Koloniebildschirm fordert einen Experten für diese Arbeit an.</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_BUTTON_CITY</Tag>
+		<English>%s3: %d1 queued (%d2 of them without a job)</English>
+		<German>%s3: %d1 eingeplant (davon %d2 ohne Arbeit)</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_SCHOOLS_HELP</Tag>
+		<English>[COLOR_HIGHLIGHT_TEXT]Schools that can train %s1 for this entry:[COLOR_REVERT]</English>
+		<German>[COLOR_HIGHLIGHT_TEXT]Schulen, die %s1 für diesen Eintrag ausbilden können:[COLOR_REVERT]</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_SCHOOL_HERE</Tag>
+		<English> (the target colony itself)</English>
+		<German> (die Zielkolonie selbst)</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_SCHOOL_TURNS</Tag>
+		<English> (about %d1 turns on foot)</English>
+		<German> (etwa %d1 Runden zu Fuß)</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_SCHOOL_NO_GOLD</Tag>
+		<English> - not enough gold right now (%d1[ICON_GOLD])</English>
+		<German> - gerade nicht genug Gold (%d1[ICON_GOLD])</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_JOB_POPUP_FIELD</Tag>
+		<English>this field</English>
+		<German>dieses Feld</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_JOB_POPUP_HEADER</Tag>
+		<English>Request experts for %s1 in %s2</English>
+		<German>Experten für %s1 in %s2 anfordern</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_JOB_POPUP_BODY</Tag>
+		<English>Set how many experts to queue for each job and confirm with OK. The first school that can teach one trains it and sends it here; you assign it when it arrives.</English>
+		<German>Lege fest, wie viele Experten pro Arbeit eingeplant werden, und bestätige mit OK. Die erste Schule, die einen davon ausbilden kann, bildet ihn aus und schickt ihn hierher; bei Ankunft setzt du ihn selbst ein.</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_JOB_POPUP_NONE</Tag>
+		<English>No expert job is possible here.</English>
+		<German>Hier ist keine Expertenarbeit möglich.</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_SCREEN_TITLE</Tag>
+		<English>Expert Queue</English>
+		<German>Experten-Warteschlange</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_COL_EXPERT</Tag>
+		<English>Expert</English>
+		<German>Experte</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_COL_TARGET</Tag>
+		<English>Colony</English>
+		<German>Kolonie</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_COL_JOB</Tag>
+		<English>Job</English>
+		<German>Arbeit</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_COL_SCHOOLS</Tag>
+		<English>Schools</English>
+		<German>Schulen</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_NO_SCHOOL</Tag>
+		<English>no school right now</English>
+		<German>derzeit keine Schule</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_NO_TARGET</Tag>
+		<English>(stays in school colony)</English>
+		<German>(bleibt in der Schulkolonie)</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_ANY_FIELD</Tag>
+		<English>any field</English>
+		<German>beliebiges Feld</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_TOP</Tag>
+		<English>To top</English>
+		<German>Nach oben</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_UP</Tag>
+		<English>Up</English>
+		<German>Hoch</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_DOWN</Tag>
+		<English>Down</English>
+		<German>Runter</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_BOTTOM</Tag>
+		<English>To bottom</English>
+		<German>Nach unten</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_REMOVE</Tag>
+		<English>Remove</English>
+		<German>Entfernen</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_CLEAR</Tag>
+		<English>Clear all</English>
+		<German>Alle entfernen</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_ADD_FOR</Tag>
+		<English>Add experts for:</English>
+		<German>Experten hinzufügen für:</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_NO_COLONY</Tag>
+		<English>No colony (expert stays in its school colony)</English>
+		<German>Keine Kolonie (Experte bleibt in der Schulkolonie)</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_ADD_HELP</Tag>
+		<English>Click a row to add one expert to the end of the queue.</English>
+		<German>Klicke auf eine Zeile, um einen Experten ans Ende der Liste zu setzen.</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_WORKED_BY</Tag>
+		<English>worked: %d1 (experts: %d2), queued: %d3</English>
+		<German>besetzt: %d1 (Experten: %d2), eingeplant: %d3</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_MOVE_ONLY</Tag>
+		<English>no job, only moves there - queued: %d1</English>
+		<German>ohne Arbeit, geht nur hin - eingeplant: %d1</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_SCHOOL_SETTINGS</Tag>
+		<English>School settings of %s1:</English>
+		<German>Schuleinstellungen von %s1:</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_MIN_LEVEL_ALL</Tag>
+		<English>Trains all experts</English>
+		<German>Bildet alle Experten aus</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_MIN_LEVEL</Tag>
+		<English>Trains only experts of level %d1 and higher</English>
+		<German>Bildet nur Experten ab Stufe %d1 aus</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_DISTANCE_UNLIMITED</Tag>
+		<English>For colonies at any distance (also overseas)</English>
+		<German>Für Kolonien in jeder Entfernung (auch übersee)</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_DISTANCE</Tag>
+		<English>For colonies up to %d1 turns away on foot</English>
+		<German>Für Kolonien bis %d1 Runden Fußweg entfernt</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_NOT_A_SCHOOL</Tag>
+		<English>%s1 has no school.</English>
+		<German>%s1 hat keine Schule.</German>
+	</TEXT>
+	<!-- expert queue - end -->
 </Civ4GameText>
