@@ -44,15 +44,51 @@ void CvSelectionGroupAI::AI_uninit()
 }
 
 
+// OOS diagnostics (trade-route fingerprints per group), keyed by owner and group ID.
+// Kept outside the class: the EXE allocates a CvSelectionGroupAI with its own idea of the class size,
+// so adding members to CvSelectionGroup/CvSelectionGroupAI crashes Colonization.exe at startup.
+// Only written to the desync log, never read by game logic.
+namespace
+{
+	struct TradeRouteDiagnostics
+	{
+		TradeRouteDiagnostics() : iDecisions(0), uiChecksum(0), kLastDestination(NO_PLAYER, -1), iLastValue(0) {}
+		int iDecisions;
+		unsigned int uiChecksum;
+		IDInfo kLastDestination;
+		int iLastValue;
+	};
+	typedef std::map<std::pair<int, int>, TradeRouteDiagnostics> TradeRouteDiagnosticsMap;
+	TradeRouteDiagnosticsMap g_tradeRouteDiagnostics;
+
+	TradeRouteDiagnostics& getTradeRouteDiagnostics(const CvSelectionGroup& kGroup)
+	{
+		return g_tradeRouteDiagnostics[std::make_pair((int)kGroup.getOwnerINLINE(), kGroup.getID())];
+	}
+}
+
+// Colonization.exe allocates a CvSelectionGroupAI itself (exported constructor) with the size it was built with.
+// A different size makes the EXE crash right after loading the XML (seen with 1a3d1b1). Never add members.
+BOOST_STATIC_ASSERT(sizeof(CvSelectionGroupAI) == 128);
+BOOST_STATIC_ASSERT(sizeof(CvSelectionGroup) == 92);
+
+void CvSelectionGroupAI::clearTradeRouteDiagnostics()
+{
+	g_tradeRouteDiagnostics.clear();
+}
+
+void CvSelectionGroupAI::mixTradeRouteChecksum(int iValue)
+{
+	TradeRouteDiagnostics& kDiag = getTradeRouteDiagnostics(*this);
+	kDiag.uiChecksum = kDiag.uiChecksum * 31u + (unsigned int)iValue;
+}
+
 void CvSelectionGroupAI::AI_reset()
 {
 	AI_uninit();
 	AI_resetSavedData();
 
-	m_iTradeRouteDecisions = 0;
-	m_uiTradeRouteChecksum = 0;
-	m_kLastTradeRouteDestination = IDInfo(NO_PLAYER, -1);
-	m_iLastTradeRouteValue = 0;
+	g_tradeRouteDiagnostics.erase(std::make_pair((int)getOwnerINLINE(), getID()));
 }
 
 
@@ -925,7 +961,7 @@ bool CvSelectionGroupAI::AI_tradeRoutes()
 	MOD_PROFILE_PLAYER("CvSelectionGroupAI::AI_tradeRoutes", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
-	++m_iTradeRouteDecisions; // OOS diagnostics
+	++getTradeRouteDiagnostics(*this).iDecisions; // OOS diagnostics
 
 	const IDInfo kEurope(getOwnerINLINE(), CvTradeRoute::EUROPE_CITY_ID);
 
@@ -1343,8 +1379,8 @@ bool CvSelectionGroupAI::AI_tradeRoutes()
 	}
 
 	// OOS diagnostics
-	m_kLastTradeRouteDestination = kBestDestination;
-	m_iLastTradeRouteValue = iBestDestinationValue;
+	getTradeRouteDiagnostics(*this).kLastDestination = kBestDestination;
+	getTradeRouteDiagnostics(*this).iLastValue = iBestDestinationValue;
 
 	if ((pPlotCity != NULL) && (kBestDestination.eOwner != NO_PLAYER))
 	{
@@ -1602,14 +1638,16 @@ bool CvSelectionGroupAI::getIgnoreDangerStatus() const
 // R&R mod, vetiarvind, max yield import limit - start
 void CvSelectionGroupAI::writeTradeRouteDesyncLog(FILE* f) const
 {
-	if (m_iTradeRouteDecisions == 0)
+	TradeRouteDiagnosticsMap::const_iterator it = g_tradeRouteDiagnostics.find(std::make_pair((int)getOwnerINLINE(), getID()));
+	if (it == g_tradeRouteDiagnostics.end() || it->second.iDecisions == 0)
 	{
 		return;
 	}
+	const TradeRouteDiagnostics& kDiag = it->second;
 	const CvUnit* pHeadUnit = getHeadUnit();
 	fprintf(f, "\tGroup %d (head unit %d) trade-route decisions %d, input checksum %u, last destination %d/%d value %d\n",
-		getID(), pHeadUnit != NULL ? pHeadUnit->getID() : -1, m_iTradeRouteDecisions, m_uiTradeRouteChecksum,
-		(int)m_kLastTradeRouteDestination.eOwner, m_kLastTradeRouteDestination.iID, m_iLastTradeRouteValue);
+		getID(), pHeadUnit != NULL ? pHeadUnit->getID() : -1, kDiag.iDecisions, kDiag.uiChecksum,
+		(int)kDiag.kLastDestination.eOwner, kDiag.kLastDestination.iID, kDiag.iLastValue);
 }
 
 int CvSelectionGroupAI::estimateYieldsToLoad(const CvCity* pDestinationCity, int maxYieldsToLoad, YieldTypes eYield, int turnsToReach, int alreadyLoaded) const

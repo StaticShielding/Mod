@@ -117,11 +117,11 @@ private:
 	// OOS diagnostics, NOT saved: fingerprint of the inputs (path turns, values) of all trade-route
 	// decisions since the group was created or the game was loaded. Both machines must show the same
 	// numbers; the first group whose numbers differ made the first diverging decision.
-	void mixTradeRouteChecksum(int iValue) { m_uiTradeRouteChecksum = m_uiTradeRouteChecksum * 31u + (unsigned int)iValue; }
-	int m_iTradeRouteDecisions;
-	unsigned int m_uiTradeRouteChecksum;
-	IDInfo m_kLastTradeRouteDestination;
-	int m_iLastTradeRouteValue;
+	// The data lives in a table in CvSelectionGroupAI.cpp, NOT in this class: the EXE allocates one
+	// CvSelectionGroupAI itself (exported constructor), so sizeof(CvSelectionGroupAI) must never change.
+	void mixTradeRouteChecksum(int iValue);
+public:
+	static void clearTradeRouteDiagnostics();
 };
 
 #endif

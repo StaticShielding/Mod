@@ -4452,6 +4452,7 @@ void CvGame::setFinalInitialized(bool bNewValue)
 			// The shared pathfinder is static and survives loading a game in the same session.
 			// Start every game with an empty search tree on all machines.
 			CvSelectionGroup::path_finder.Reset();
+			CvSelectionGroupAI::clearTradeRouteDiagnostics(); // OOS diagnostics count from game load
 
 			for (iI = 0; iI < MAX_TEAMS; iI++)
 			{
