@@ -13,7 +13,10 @@ int KmodPathFinder::admissible_scaled_weight = 1;
 int KmodPathFinder::admissible_base_weight = 1;
 
 CvPathSettings::CvPathSettings(const CvSelectionGroup* pGroup, int iFlags, int iMaxPath, int iHW)
-	: pGroup(const_cast<CvSelectionGroup*>(pGroup)), iFlags(iFlags), iMaxPath(iMaxPath), iHeuristicWeight(iHW)
+	: pGroup(const_cast<CvSelectionGroup*>(pGroup)),
+	iGroupOwner(pGroup != NULL ? pGroup->getOwnerINLINE() : NO_PLAYER),
+	iGroupID(pGroup != NULL ? pGroup->getID() : -1),
+	iFlags(iFlags), iMaxPath(iMaxPath), iHeuristicWeight(iHW)
 // I'm really sorry about the const_cast. I can't fix the const-correctness of all the relevant functions,
 // because some of them are dllexports. The original code essentially does the same thing anyway, with void* casts.
 {
@@ -86,10 +89,15 @@ bool KmodPathFinder::ValidateNodeMap()
 				realloc(node_data, sizeof(*node_data)*map_width*map_height));
 		if(new_node_data == NULL) {
 			free(node_data);
+			node_data = NULL; // never Reset() or read the freed block
 			FAssertMsg(new_node_data != NULL, "Failed to re-allocate memory");
 		}
 		else node_data = new_node_data; // </advc>
 		end_node = NULL;
+		// realloc does not clear the new memory. Without this, stale or garbage nodes
+		// could be read as valid search data after the map size changed.
+		if (node_data != NULL)
+			Reset();
 	}
 	return true;
 }
@@ -253,7 +261,8 @@ void KmodPathFinder::SetSettings(const CvPathSettings& new_settings)
 	// some flags are not relevant to pathfinder. We should try to strip those out to avoid unnecessary resets.
 	int relevant_flags = ~(MOVE_DIRECT_ATTACK | MOVE_SINGLE_ATTACK | MOVE_NO_ATTACK | MOVE_DIRECT_RAID); // any bar these
 
-	if (settings.pGroup != new_settings.pGroup)
+	// Compare owner and ID, not the group pointer: addresses differ between machines (OOS).
+	if (settings.iGroupOwner != new_settings.iGroupOwner || settings.iGroupID != new_settings.iGroupID || new_settings.pGroup == NULL)
 	{
 		Reset();
 	}
@@ -263,7 +272,7 @@ void KmodPathFinder::SetSettings(const CvPathSettings& new_settings)
 		// If the war flag is the only difference, and we aren't sneak attack ready anyway - then there is effectively no difference.
 		relevant_flags &= ~MOVE_DECLARE_WAR;
 		if ((settings.iFlags & relevant_flags) != (new_settings.iFlags & relevant_flags)
-			|| GET_TEAM(settings.pGroup->getHeadTeam()).AI_isSneakAttackReady())
+			|| GET_TEAM(new_settings.pGroup->getHeadTeam()).AI_isSneakAttackReady())
 		{
 			Reset();
 		}
@@ -302,7 +311,9 @@ void KmodPathFinder::SetSettings(const CvPathSettings& new_settings)
 
 void KmodPathFinder::Reset()
 {
-	memset(&node_data[0], 0, sizeof(*node_data)*map_width*map_height);
+	// Reset is also called before the first search allocated the node map (e.g. every game update).
+	if (node_data != NULL)
+		memset(&node_data[0], 0, sizeof(*node_data)*map_width*map_height);
 	open_list.clear();
 	end_node = NULL;
 	// settings is set separately.
@@ -531,11 +542,11 @@ bool KmodPathFinder::ProcessNode()
 		child_nodes.push_back(child_node);			
 	}
 
-	// Execute parallel work
+	// Process the (at most 8) child nodes on this thread. Starting a TBB parallel_for for so
+	// little work cost more than it saved. The results are merged in index order below either
+	// way, so the outcome is identical to the former parallel version.
 	ProcessNodesInternal pni(parent_node, child_nodes, settings, start_x, start_y, dest_x, dest_y, pno);
-	const int grainSize = 3; // 1 seems to result in too little work per task
-	const tbb::blocked_range<size_t> range = tbb::blocked_range<size_t>(0, child_nodes.size(), grainSize);
-	Threads::parallel_for(range, pni, tbb::auto_partitioner());
+	pni(tbb::blocked_range<size_t>(0, child_nodes.size()));
 
 	for (size_t i=0; i<pno.size(); i++)
 	{

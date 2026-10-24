@@ -1238,6 +1238,11 @@ void CvGame::update()
 
 	if (!gDLL->GetWorldBuilderMode() || isInAdvancedStart())
 	{
+		// OOS: the shared pathfinder keeps its last search tree between calls. Screen code runs
+		// between game updates on one machine only, so start every update with an empty tree.
+		// Then no search result can depend on anything that happened outside synced game code.
+		CvSelectionGroup::path_finder.Reset();
+
 		sendPlayerOptions();
 
 		// sample generic event
@@ -1571,12 +1576,13 @@ void CvGame::updateColoredPlots()
 
 					if (pCity != NULL)
 					{
-						if (pHeadSelectedUnit->AI_bestCityBuild(pCity, &pBestPlot))
+						// bAsync: screen code, must not touch the shared pathfinder (OOS)
+						if (pHeadSelectedUnit->AI_bestCityBuild(pCity, &pBestPlot, NULL, NULL, NULL, true))
 						{
 							FAssert(pBestPlot != NULL);
 							gDLL->getEngineIFace()->addColoredPlot(pBestPlot->getX_INLINE(), pBestPlot->getY_INLINE(), GC.getColorInfo(COLOR_HIGHLIGHT_TEXT).getColor(), PLOT_STYLE_CIRCLE, PLOT_LANDSCAPE_LAYER_RECOMMENDED_PLOTS);
 
-							if (pHeadSelectedUnit->AI_bestCityBuild(pCity, &pNextBestPlot, NULL, pBestPlot))
+							if (pHeadSelectedUnit->AI_bestCityBuild(pCity, &pNextBestPlot, NULL, pBestPlot, NULL, true))
 							{
 								FAssert(pNextBestPlot != NULL);
 								gDLL->getEngineIFace()->addColoredPlot(pNextBestPlot->getX_INLINE(), pNextBestPlot->getY_INLINE(), GC.getColorInfo(COLOR_HIGHLIGHT_TEXT).getColor(), PLOT_STYLE_CIRCLE, PLOT_LANDSCAPE_LAYER_RECOMMENDED_PLOTS);
@@ -4443,6 +4449,10 @@ void CvGame::setFinalInitialized(bool bNewValue)
 
 		if (isFinalInitialized())
 		{
+			// The shared pathfinder is static and survives loading a game in the same session.
+			// Start every game with an empty search tree on all machines.
+			CvSelectionGroup::path_finder.Reset();
+
 			for (iI = 0; iI < MAX_TEAMS; iI++)
 			{
 				if (GET_TEAM((TeamTypes)iI).isAlive())

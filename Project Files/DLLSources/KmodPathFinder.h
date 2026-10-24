@@ -13,6 +13,11 @@ struct CvPathSettings
 	CvPathSettings(const CvSelectionGroup* pGroup = 0, int iFlags = 0, int iMaxPath = -1, int iHW = -1);
 
 	CvSelectionGroup* pGroup;
+	// The pathfinder recognises a group by owner and ID, never by its address.
+	// Heap addresses differ between machines, so an address-based check could make
+	// one machine reuse a stale search tree and the other not (OOS).
+	int iGroupOwner;
+	int iGroupID;
 	int iFlags;
 	int iMaxPath;
 	int iHeuristicWeight;

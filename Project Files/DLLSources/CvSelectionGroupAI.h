@@ -70,6 +70,9 @@ public:
 
 	bool AI_tradeRoutes();
 
+	// OOS diagnostics: one desync log line per group that made trade-route decisions
+	void writeTradeRouteDesyncLog(FILE* f) const;
+
 	void read(CvSavegameReader reader);
 	void write(CvSavegameWriter writer);
 
@@ -110,6 +113,15 @@ private:
 	// R&R mod, vetiarvind, max yield import limit - end
 
 	void processTradeRoute(CvTradeRoute* pRoute, std::map<IDInfo, int>& cityValues, std::vector<CvTradeRoute*>& routes, std::vector<int>& routeValues, std::vector<bool>& yieldsDelivered, std::vector<bool>& yieldsToUnload);
+
+	// OOS diagnostics, NOT saved: fingerprint of the inputs (path turns, values) of all trade-route
+	// decisions since the group was created or the game was loaded. Both machines must show the same
+	// numbers; the first group whose numbers differ made the first diverging decision.
+	void mixTradeRouteChecksum(int iValue) { m_uiTradeRouteChecksum = m_uiTradeRouteChecksum * 31u + (unsigned int)iValue; }
+	int m_iTradeRouteDecisions;
+	unsigned int m_uiTradeRouteChecksum;
+	IDInfo m_kLastTradeRouteDestination;
+	int m_iLastTradeRouteValue;
 };
 
 #endif

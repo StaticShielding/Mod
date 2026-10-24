@@ -51,7 +51,7 @@ public:
 
 	int AI_attackOdds(const CvPlot* pPlot, bool bPotentialEnemy) const;
 
-	bool AI_bestCityBuild(CvCity* pCity, CvPlot** ppBestPlot = NULL, BuildTypes* peBestBuild = NULL, CvPlot* pIgnorePlot = NULL, CvUnit* pUnit = NULL);
+	bool AI_bestCityBuild(CvCity* pCity, CvPlot** ppBestPlot = NULL, BuildTypes* peBestBuild = NULL, CvPlot* pIgnorePlot = NULL, CvUnit* pUnit = NULL, bool bAsync = false);
 
 	bool AI_isCityAIType() const;
 

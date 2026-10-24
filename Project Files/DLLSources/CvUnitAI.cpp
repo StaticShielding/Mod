@@ -80,6 +80,7 @@ void CvUnitAI::AI_reset()
 // Note that the PF is not reset here anymore since K-Mod PF will do that as needed in KmodPathFinder::SetSettings
 bool CvUnitAI::AI_update()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_update", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	//FAssertMsg(getUnitTravelState() != NO_UNIT_TRAVEL_STATE || canMove(), "canMove is expected to be true");
@@ -861,7 +862,7 @@ int CvUnitAI::AI_attackOdds(const CvPlot* pPlot, bool bPotentialEnemy) const
 
 
 // Returns true if the unit found a build for this city...
-bool CvUnitAI::AI_bestCityBuild(CvCity* pCity, CvPlot** ppBestPlot, BuildTypes* peBestBuild, CvPlot* pIgnorePlot, CvUnit* pUnit)
+bool CvUnitAI::AI_bestCityBuild(CvCity* pCity, CvPlot** ppBestPlot, BuildTypes* peBestBuild, CvPlot* pIgnorePlot, CvUnit* pUnit, bool bAsync)
 {
 	PROFILE_FUNC();
 
@@ -879,8 +880,10 @@ bool CvUnitAI::AI_bestCityBuild(CvCity* pCity, CvPlot** ppBestPlot, BuildTypes* 
 	// K-Mod. hack: For the AI, I want to use the standard pathfinder, CvUnit::generatePath.
 	// but this function is also used to give action recommendations for the player
 	// - and for that I do not want to disrupt the standard pathfinder. (because I'm paranoid about OOS bugs.)
+	// OOS: bAsync = called from screen code (plot recommendations of the selected unit), which runs
+	// on one machine only. It must never touch the shared pathfinder, even for an automated unit.
 	KmodPathFinder alt_finder;
-	KmodPathFinder& pathFinder = getGroup()->AI_isControlled() ? CvSelectionGroup::path_finder : alt_finder;
+	KmodPathFinder& pathFinder = (getGroup()->AI_isControlled() && !bAsync) ? CvSelectionGroup::path_finder : alt_finder;
 	if (getGroup()->AI_isControlled())
 	{
 		// standard settings. cf. CvUnit::generatePath
@@ -1161,6 +1164,7 @@ int CvUnitAI::AI_sacrificeValue(const CvPlot* pPlot) const
 // < JAnimals Mod Start >
 void CvUnitAI::AI_animalMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_animalMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	if (isHurt())
@@ -1380,6 +1384,7 @@ bool CvUnitAI::AI_animalSeaPatrol()
 // R&R, ray, Fleeing Units - START
 void CvUnitAI::AI_FleeingMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_FleeingMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	CvPlot* pAdjacentPlot;
@@ -1428,6 +1433,7 @@ void CvUnitAI::AI_FleeingMove()
 
 void CvUnitAI::AI_colonistMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_colonistMove", GET_PLAYER(getOwnerINLINE()));
 	if (isCargo())
 	{
 		if (AI_joinOptimalCity())
@@ -1510,6 +1516,7 @@ void CvUnitAI::AI_colonistMove()
 
 void CvUnitAI::AI_settlerMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_settlerMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	const bool bDanger = GET_PLAYER(getOwnerINLINE()).AI_getUnitDanger(this, 2, false, false);
@@ -1633,6 +1640,7 @@ void CvUnitAI::AI_settlerMove()
 
 void CvUnitAI::AI_workerMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_workerMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	if (AI_breakAutomation())
@@ -1766,6 +1774,7 @@ void CvUnitAI::AI_workerMove()
 
 void CvUnitAI::AI_missionaryMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_missionaryMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	if (AI_breakAutomation())
@@ -1877,6 +1886,7 @@ void CvUnitAI::AI_missionaryMove()
 // WTP, ray, Native Trade Posts - START
 void CvUnitAI::AI_nativeTraderMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_nativeTraderMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	if (AI_breakAutomation())
@@ -1978,6 +1988,7 @@ void CvUnitAI::AI_nativeTraderMove()
 
 void CvUnitAI::AI_scoutMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_scoutMove", GET_PLAYER(getOwnerINLINE()));
 	CvCity* pCity = plot()->getPlotCity();
 
 	if (AI_breakAutomation())
@@ -2180,6 +2191,7 @@ void CvUnitAI::AI_scoutMove()
 
 void CvUnitAI::AI_treasureMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_treasureMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	if (isCargo())
@@ -2268,6 +2280,7 @@ void CvUnitAI::AI_treasureMove()
 
 void CvUnitAI::AI_yieldUhMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_yieldUhMove", GET_PLAYER(getOwnerINLINE()));
 	FAssert(isCargo());
 
 	if (AI_getUnitAIState() == UNITAI_STATE_SELL_TO_NATIVES)
@@ -2299,6 +2312,7 @@ void CvUnitAI::AI_yieldUhMove()
 
 void CvUnitAI::AI_generalMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_generalMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	std::vector<UnitAITypes> aeUnitAITypes;
@@ -2337,6 +2351,7 @@ void CvUnitAI::AI_generalMove()
 
 void CvUnitAI::AI_defensiveMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_defensiveMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	CvPlayerAI& kOwner = GET_PLAYER(getOwnerINLINE());
@@ -2592,6 +2607,7 @@ void CvUnitAI::AI_defensiveMove()
 
 void CvUnitAI::AI_offensiveMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_offensiveMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	CvPlayerAI& kOwner = GET_PLAYER(getOwnerINLINE());
@@ -2708,6 +2724,7 @@ void CvUnitAI::AI_offensiveMove()
 // TAC - AI Attack City - koma13, jdog5000(BBAI) - START
 void CvUnitAI::AI_attackCityMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_attackCityMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	if (GC.getGame().getRemainingForcedPeaceTurns() > 0)
@@ -3266,6 +3283,7 @@ void CvUnitAI::AI_attackCityMove()
 
 void CvUnitAI::AI_counterMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_counterMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 	CvPlayerAI& kOwner = GET_PLAYER(getOwnerINLINE());
 	bool bDanger = kOwner.AI_getPlotDanger(plot(), 2, false, true);
@@ -3382,6 +3400,7 @@ void CvUnitAI::AI_counterMove()
 
 void CvUnitAI::AI_defensiveBraveMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_defensiveBraveMove", GET_PLAYER(getOwnerINLINE()));
 	FAssert(canMove());
 	bool bAtWar = GET_TEAM(getTeam()).getAnyWarPlanCount();
 
@@ -3695,6 +3714,7 @@ void CvUnitAI::AI_defensiveBraveMove()
 
 void CvUnitAI::AI_offensiveBraveMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_offensiveBraveMove", GET_PLAYER(getOwnerINLINE()));
 	FAssert(canMove());
 	bool bAtWar = GET_TEAM(getTeam()).getAnyWarPlanCount();
 
@@ -3861,6 +3881,7 @@ void CvUnitAI::AI_offensiveBraveMove()
 
 void CvUnitAI::AI_counterBraveMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_counterBraveMove", GET_PLAYER(getOwnerINLINE()));
 	FAssert(canMove());
 	bool bAtWar = GET_TEAM(getTeam()).getAnyWarPlanCount();
 
@@ -3944,6 +3965,7 @@ void CvUnitAI::AI_counterBraveMove()
 
 void CvUnitAI::AI_transportMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_transportMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	CvCity* pCity = NULL;
@@ -3961,6 +3983,7 @@ void CvUnitAI::AI_transportMove()
 
 void CvUnitAI::AI_transportMoveRoutes()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_transportMoveRoutes", GET_PLAYER(getOwnerINLINE()));
 
 	if (AI_breakAutomation())
 	{
@@ -3999,6 +4022,7 @@ void CvUnitAI::AI_transportMoveRoutes()
 
 void CvUnitAI::AI_transportMoveFull()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_transportMoveFull", GET_PLAYER(getOwnerINLINE()));
 	if (AI_breakAutomation())
 	{
 		return;
@@ -4040,6 +4064,7 @@ void CvUnitAI::AI_transportMoveFull()
 
 void CvUnitAI::AI_imperialShipMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_imperialShipMove", GET_PLAYER(getOwnerINLINE()));
 
 	CvPlayerAI& kOwner = GET_PLAYER(getOwner());
 	int iMovePriority = AI_getMovePriority();
@@ -4163,6 +4188,7 @@ void CvUnitAI::AI_imperialShipMove()
 
 void CvUnitAI::AI_imperialSoldierMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_imperialSoldierMove", GET_PLAYER(getOwnerINLINE()));
 	if (isCargo())
 	{
 		if (canMove() && AI_anyAttack(1, 50))
@@ -4260,6 +4286,7 @@ void CvUnitAI::AI_imperialSoldierMove()
 
 void CvUnitAI::AI_imperialMountedMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_imperialMountedMove", GET_PLAYER(getOwnerINLINE()));
 	if (isCargo())
 	{
 		if (canMove() && AI_anyAttack(1, 50))
@@ -4356,6 +4383,7 @@ void CvUnitAI::AI_imperialMountedMove()
 }
 void CvUnitAI::AI_imperialCannonMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_imperialCannonMove", GET_PLAYER(getOwnerINLINE()));
 
 	if (isCargo())
 	{
@@ -4457,6 +4485,7 @@ void CvUnitAI::AI_imperialCannonMove()
 //TAC Whaling, ray
 void CvUnitAI::AI_workerSeaMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_workerSeaMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	//koma13
@@ -4660,6 +4689,7 @@ bool CvUnitAI::AI_sailToPreferredPort(bool bMove)
 
 void CvUnitAI::AI_transportCoastMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_transportCoastMove", GET_PLAYER(getOwnerINLINE()));
 	//const bool bEmpty = !getGroup()->hasCargo();
 
 	if (AI_breakAutomation())
@@ -4786,6 +4816,7 @@ void CvUnitAI::AI_transportSettler()
 
 void CvUnitAI::AI_transportSeaMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_transportSeaMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	// TAC - AI Improved Naval AI - koma13 - START
@@ -5193,6 +5224,7 @@ bool CvUnitAI::AI_joinGreatAdmiral()
 
 void CvUnitAI::AI_assaultSeaMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_assaultSeaMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	FAssert(AI_getUnitAIType() == UNITAI_ASSAULT_SEA);
@@ -5778,6 +5810,7 @@ void CvUnitAI::AI_assaultSeaMove()
 // TAC - AI Escort Sea - koma13, jdog5000(BBAI) - START
 void CvUnitAI::AI_escortSeaMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_escortSeaMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	if (AI_goodyRange(baseMoves(), /*bIgnoreCity*/true))
@@ -5895,6 +5928,7 @@ void CvUnitAI::AI_escortSeaMove()
 
 void CvUnitAI::AI_combatSeaMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_combatSeaMove", GET_PLAYER(getOwnerINLINE()));
 	if (AI_goodyRange(baseMoves(), /*bIgnoreCity*/true))
 	{
 		return;
@@ -5951,6 +5985,7 @@ void CvUnitAI::AI_combatSeaMove()
 
 void CvUnitAI::AI_pirateMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_pirateMove", GET_PLAYER(getOwnerINLINE()));
 	if (AI_anyAttack(2, 49))
 	{
 		return;
@@ -6030,6 +6065,7 @@ void CvUnitAI::AI_pirateMove()
 
 void CvUnitAI::AI_exploreMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_exploreMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	if (AI_breakAutomation())
@@ -6094,6 +6130,7 @@ void CvUnitAI::AI_exploreMove()
 
 void CvUnitAI::AI_exploreSeaMove()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_exploreSeaMove", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	if (AI_breakAutomation())

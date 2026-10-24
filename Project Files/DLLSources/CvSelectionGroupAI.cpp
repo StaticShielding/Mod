@@ -48,6 +48,11 @@ void CvSelectionGroupAI::AI_reset()
 {
 	AI_uninit();
 	AI_resetSavedData();
+
+	m_iTradeRouteDecisions = 0;
+	m_uiTradeRouteChecksum = 0;
+	m_kLastTradeRouteDestination = IDInfo(NO_PLAYER, -1);
+	m_iLastTradeRouteValue = 0;
 }
 
 
@@ -920,6 +925,8 @@ bool CvSelectionGroupAI::AI_tradeRoutes()
 	MOD_PROFILE_PLAYER("CvSelectionGroupAI::AI_tradeRoutes", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
+	++m_iTradeRouteDecisions; // OOS diagnostics
+
 	const IDInfo kEurope(getOwnerINLINE(), CvTradeRoute::EUROPE_CITY_ID);
 
 	CvCity* pPlotCity = plot()->getPlotCity();
@@ -1126,10 +1133,17 @@ bool CvSelectionGroupAI::AI_tradeRoutes()
 
 				YieldTypes eYield = routes[i]->getYield();
 				int yieldsToUnload = aiYieldsLoaded[eYield];
+				// Performance: nothing of this yield on board means the unload amount and so the
+				// route value is 0 anyway (AI_transferYieldValue(.., 0) == 0). Skip the path search.
+				if (yieldsToUnload <= 0)
+				{
+					continue;
+				}
 				if(pDestinationCity != NULL && pDestinationCity->getMaxImportAmount(eYield) > 0)
 				{
 					int turnsToReach = 0;
 					generatePath(plot(), pDestinationCity->plot(), (bIgnoreDanger ? MOVE_IGNORE_DANGER : MOVE_NO_ENEMY_TERRITORY), true, &turnsToReach);
+					mixTradeRouteChecksum(turnsToReach); // OOS diagnostics
 					yieldsToUnload = std::min(yieldsToUnload, estimateYieldsToLoad(pDestinationCity, 9999, eYield, turnsToReach, 0));
 				}
 				//int iRouteValue = kOwner.AI_transferYieldValue(routes[i]->getDestinationCity(), routes[i]->getYield(), aiYieldsLoaded[routes[i]->getYield()]);
@@ -1168,9 +1182,24 @@ bool CvSelectionGroupAI::AI_tradeRoutes()
 			// R&R mod, vetiarvind, max yield import limit - start
 			if(pDestinationCity != NULL && pDestinationCity->getMaxImportAmount(eYield) > 0)
 			{
+				// Performance: with nothing to load, estimateYieldsToLoad returns 0 and the route gets
+				// no value, so the two path searches below only matter for bNoRoute. bNoRoute is only
+				// read in "if (bNoRoute && bNoCargo) return false" below, so keep searching until a
+				// reachable route has cleared it (a group can carry non-yield cargo such as treasure
+				// or colonists and must still reach the port code then), and skip afterwards.
+				if (iAmount <= 0 && (!bNoRoute || !bNoCargo))
+				{
+					continue;
+				}
+
 				int turnsToReachToSource = 0, turnsToReachFromSourceToDest = 0;
 				const bool bSourceOk = generatePath(pSourceCity->plot(), plot(), (bIgnoreDanger ? MOVE_IGNORE_DANGER : MOVE_NO_ENEMY_TERRITORY), true, &turnsToReachToSource);
 				const bool bDestOk = generatePath(pSourceCity->plot(), pDestinationCity->plot(), (bIgnoreDanger ? MOVE_IGNORE_DANGER : MOVE_NO_ENEMY_TERRITORY), true, &turnsToReachFromSourceToDest);
+
+				// OOS diagnostics
+				mixTradeRouteChecksum(routes[i]->getID());
+				mixTradeRouteChecksum(bSourceOk ? turnsToReachToSource : -1);
+				mixTradeRouteChecksum(bDestOk ? turnsToReachFromSourceToDest : -1);
 
 				if (!(bSourceOk && bDestOk))
 					// We require both of these paths to be valid. If not, we skip this route
@@ -1301,6 +1330,10 @@ bool CvSelectionGroupAI::AI_tradeRoutes()
 				}
 			}
 
+			// OOS diagnostics
+			mixTradeRouteChecksum(it->first.iID);
+			mixTradeRouteChecksum(iValue);
+
 			if (iValue > iBestDestinationValue)
 			{
 				iBestDestinationValue = iValue;
@@ -1308,6 +1341,10 @@ bool CvSelectionGroupAI::AI_tradeRoutes()
 			}
 		}
 	}
+
+	// OOS diagnostics
+	m_kLastTradeRouteDestination = kBestDestination;
+	m_iLastTradeRouteValue = iBestDestinationValue;
 
 	if ((pPlotCity != NULL) && (kBestDestination.eOwner != NO_PLAYER))
 	{
@@ -1563,6 +1600,18 @@ bool CvSelectionGroupAI::getIgnoreDangerStatus() const
 // R&R mod, vetiarvind, max yield import limit - end
 // Private Functions...
 // R&R mod, vetiarvind, max yield import limit - start
+void CvSelectionGroupAI::writeTradeRouteDesyncLog(FILE* f) const
+{
+	if (m_iTradeRouteDecisions == 0)
+	{
+		return;
+	}
+	const CvUnit* pHeadUnit = getHeadUnit();
+	fprintf(f, "\tGroup %d (head unit %d) trade-route decisions %d, input checksum %u, last destination %d/%d value %d\n",
+		getID(), pHeadUnit != NULL ? pHeadUnit->getID() : -1, m_iTradeRouteDecisions, m_uiTradeRouteChecksum,
+		(int)m_kLastTradeRouteDestination.eOwner, m_kLastTradeRouteDestination.iID, m_iLastTradeRouteValue);
+}
+
 int CvSelectionGroupAI::estimateYieldsToLoad(const CvCity* pDestinationCity, int maxYieldsToLoad, YieldTypes eYield, int turnsToReach, int alreadyLoaded) const
 {
 	if(maxYieldsToLoad <= 0) return 0; // R&R mod, vetiarvind, max yield import limit fix

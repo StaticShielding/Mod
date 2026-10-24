@@ -25768,6 +25768,12 @@ void CvPlayer::writeDesyncLog(FILE *f) const
 	{
 		pLoopUnit->writeDesyncLog(f);
 	}
+
+	// trade-route decision fingerprints (not saved, counted since the game was loaded)
+	for (const CvSelectionGroup* pLoopGroup = firstSelectionGroup(&iLoop); pLoopGroup != NULL; pLoopGroup = nextSelectionGroup(&iLoop))
+	{
+		pLoopGroup->AI().writeTradeRouteDesyncLog(f);
+	}
 }
 
 // Function returns preferred direction for initial exploration basing on where starting plot is placed
