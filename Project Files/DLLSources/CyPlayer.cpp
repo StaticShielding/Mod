@@ -1725,6 +1725,24 @@ bool CyPlayer::isExpertQueueTeachable(int iUnit) const
 	return m_pPlayer ? m_pPlayer->isExpertQueueTeachable((UnitTypes)iUnit) : false;
 }
 
+// [number of students, (school city ID, turns) per queue entry...]; city ID -1 = no student expected
+python::list CyPlayer::getExpertQueueStudentPlan() const
+{
+	python::list kList;
+	if (m_pPlayer != NULL)
+	{
+		std::vector<std::pair<int, int> > aPlan;
+		int iNumStudents = 0;
+		m_pPlayer->getExpertQueueStudentPlan(aPlan, iNumStudents);
+		kList.append(iNumStudents);
+		for (uint i = 0; i < aPlan.size(); ++i)
+		{
+			kList.append(python::make_tuple(aPlan[i].first, aPlan[i].second));
+		}
+	}
+	return kList;
+}
+
 int CyPlayer::getExpertUnitForProfession(int iProfession) const
 {
 	return m_pPlayer ? (int)m_pPlayer->getExpertUnitForProfession((ProfessionTypes)iProfession) : -1;

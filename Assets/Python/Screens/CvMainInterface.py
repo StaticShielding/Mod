@@ -2163,11 +2163,12 @@ class CvMainInterface:
 								screen.addDDSGFC(szName, ArtFileMgr.getInterfaceArtInfo("INTERFACE_CITIZEN_SLOT").getPath(), int(screenPosition.x), int(screenPosition.y) - ButtonSize / 2, ButtonSize / 2, ButtonSize, WidgetTypes.WIDGET_ASSIGN_CITIZEN_TO_PLOT, iPlotIndex, -1)
 								CitizenHideList.append(szName)
 
-							# expert queue - start: small icon of the expert queued for this field
+							# expert queue - start: small icon of the expert queued for this field, at the lower left
+							# corner of the worker/slot so it doesn't cover the plot's yields
 							if ExpertQueuePlots.has_key(iPlotIndex):
-								iQueueIconSize = STACK_BAR_HEIGHT * 3 / 2
+								iQueueIconSize = STACK_BAR_HEIGHT
 								szName = "ExpertQueuePlotIcon" + str(iPlotIndex)
-								screen.addDDSGFC(szName, gc.getUnitInfo(ExpertQueuePlots[iPlotIndex][0]).getButton(), int(screenPosition.x) + ButtonSize / 2, int(screenPosition.y) - ButtonSize / 2, iQueueIconSize, iQueueIconSize, WidgetTypes.WIDGET_EXPERT_QUEUE, -1, -1)
+								screen.addDDSGFC(szName, gc.getUnitInfo(ExpertQueuePlots[iPlotIndex][0]).getButton(), int(screenPosition.x) - iQueueIconSize / 3, int(screenPosition.y) + ButtonSize / 2 - iQueueIconSize, iQueueIconSize, iQueueIconSize, WidgetTypes.WIDGET_EXPERT_QUEUE, -1, -1)
 								CitizenHideList.append(szName)
 							# expert queue - end
 

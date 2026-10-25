@@ -19253,6 +19253,109 @@ bool CvPlayer::isExpertQueueTeachable(UnitTypes eUnit) const
 	return iLevel > 0 && iLevel < 100 && CivEffect().canUseUnit(eUnit);
 }
 
+bool CvPlayer::isExpertQueueJobExpert(UnitTypes eUnit) const
+{
+	const CvCivilizationInfo& kCiv = GC.getCivilizationInfo(getCivilizationType());
+	for (ProfessionTypes eProfession = FIRST_PROFESSION; eProfession < NUM_PROFESSION_TYPES; ++eProfession)
+	{
+		if (GC.getProfessionInfo(eProfession).isCitizen() && kCiv.isValidProfession(eProfession) && getExpertUnitForProfession(eProfession) == eUnit)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool CvPlayer::isExpertQueueMilitaryExpert(UnitTypes eUnit) const
+{
+	const CvCivilizationInfo& kCiv = GC.getCivilizationInfo(getCivilizationType());
+	for (ProfessionTypes eProfession = FIRST_PROFESSION; eProfession < NUM_PROFESSION_TYPES; ++eProfession)
+	{
+		const CvProfessionInfo& kProfession = GC.getProfessionInfo(eProfession);
+		const int iUnitAI = kProfession.getDefaultUnitAIType();
+		if (!kProfession.isCitizen() && (iUnitAI == UNITAI_DEFENSIVE || iUnitAI == UNITAI_OFFENSIVE)
+			&& kCiv.isValidProfession(eProfession) && getExpertUnitForProfession(eProfession) == eUnit)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+// Experts without a job that the request popup of this building offers: everything that isn't a
+// colony job expert (soldiers, pioneers, scouts, ...) at the school, military experts at the stockade/fort.
+bool CvPlayer::isExpertQueueFreeUnitForBuilding(UnitTypes eUnit, BuildingTypes eBuilding) const
+{
+	if (eBuilding <= NO_BUILDING || eBuilding >= NUM_BUILDING_TYPES || !isExpertQueueTeachable(eUnit))
+	{
+		return false;
+	}
+	const CvBuildingInfo& kBuilding = GC.getBuildingInfo(eBuilding);
+	if (kBuilding.getDefenseModifier() > 0)
+	{
+		// stockade, fort, ...
+		return isExpertQueueMilitaryExpert(eUnit);
+	}
+	// school: the building of the student profession (the one producing education)
+	for (ProfessionTypes eProfession = FIRST_PROFESSION; eProfession < NUM_PROFESSION_TYPES; ++eProfession)
+	{
+		const CvProfessionInfo& kProfession = GC.getProfessionInfo(eProfession);
+		if (kProfession.getSpecialBuilding() == kBuilding.getSpecialBuildingType() && kProfession.getNumYieldsProduced() > 0 && kProfession.getYieldsProduced(0) == YIELD_EDUCATION)
+		{
+			return !isExpertQueueJobExpert(eUnit);
+		}
+	}
+	return false;
+}
+
+// UI only (Expert Queue screen): which student is expected to fill which entry. Students graduate in
+// order of their remaining turns; each takes the first unassigned entry its school can train within
+// its limits (gold aside), like doExpertQueueGraduation does. Reads the UI travel cache.
+void CvPlayer::getExpertQueueStudentPlan(std::vector<std::pair<int, int> >& aPlan, int& iNumStudents) const
+{
+	aPlan.assign(m_aExpertQueue.size(), std::make_pair(-1, -1));
+
+	// (turns left, (city ID, unit ID)) - sorted, so ties are broken the same way every time
+	std::vector<std::pair<int, std::pair<int, int> > > aStudents;
+	int iLoop;
+	for (const CvCity* pCity = firstCity(&iLoop); pCity != NULL; pCity = nextCity(&iLoop))
+	{
+		for (int i = 0; i < pCity->getPopulation(); ++i)
+		{
+			const CvUnit* pUnit = pCity->getPopulationUnitByIndex(i);
+			const int iTurns = (pUnit != NULL) ? pCity->getExpertQueueStudentTurns(*pUnit) : -1;
+			if (iTurns >= 0)
+			{
+				aStudents.push_back(std::make_pair(iTurns, std::make_pair(pCity->getID(), pUnit->getID())));
+			}
+		}
+	}
+	std::sort(aStudents.begin(), aStudents.end());
+	iNumStudents = (int)aStudents.size();
+
+	for (uint iStudent = 0; iStudent < aStudents.size(); ++iStudent)
+	{
+		const CvCity* pSchool = getCity(aStudents[iStudent].second.first);
+		if (pSchool == NULL)
+		{
+			continue;
+		}
+		for (uint i = 0; i < m_aExpertQueue.size(); ++i)
+		{
+			if (aPlan[i].first != -1)
+			{
+				continue;
+			}
+			const int iReason = pSchool->getExpertQueueSkipReason(m_aExpertQueue[i].eUnit, m_aExpertQueue[i].iCityID, NULL);
+			if (iReason == CvCity::EXPERT_QUEUE_FITS || iReason == CvCity::EXPERT_QUEUE_NO_GOLD)
+			{
+				aPlan[i] = std::make_pair(pSchool->getID(), aStudents[iStudent].first);
+				break;
+			}
+		}
+	}
+}
+
 UnitTypes CvPlayer::getExpertUnitForProfession(ProfessionTypes eProfession) const
 {
 	if (eProfession <= NO_PROFESSION || eProfession >= NUM_PROFESSION_TYPES)

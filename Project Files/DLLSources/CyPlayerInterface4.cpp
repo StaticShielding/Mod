@@ -85,6 +85,7 @@ void CyPlayerPythonInterface4(python::class_<CyPlayer>& x)
 		.def("countExpertQueueEntries", &CyPlayer::countExpertQueueEntries, "int (int iCityID, int iProfession, int iCityPlot) - -1 profession/plot = any")
 		.def("getExpertQueueRevision", &CyPlayer::getExpertQueueRevision, "int () - changes whenever the queue changes (UI refresh)")
 		.def("isExpertQueueTeachable", &CyPlayer::isExpertQueueTeachable, "bool (int /*UnitTypes*/ iUnit)")
+		.def("getExpertQueueStudentPlan", &CyPlayer::getExpertQueueStudentPlan, "list () - [number of students, (school city ID, turns) per queue entry]")
 		.def("getExpertUnitForProfession", &CyPlayer::getExpertUnitForProfession, "int /*UnitTypes*/ (int /*ProfessionTypes*/ iProfession)")
 		// expert queue - end
 

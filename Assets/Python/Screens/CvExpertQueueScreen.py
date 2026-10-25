@@ -72,16 +72,26 @@ class CvExpertQueueScreen:
 		if iCityID >= 0 and not player.getCity(iCityID).isNone():
 			self.iCityID = iCityID
 
-		self.XResolution = screen.getXResolution()
-		self.YResolution = screen.getYResolution()
+		# a big window in the middle of the screen; the city screen stays open behind it
+		# (same technique as the trade routes advisor). All coordinates below are window coordinates.
+		iScreenW = screen.getXResolution()
+		iScreenH = screen.getYResolution()
+		self.XResolution = min(iScreenW - 40, max(1000, iScreenW * 90 / 100))
+		self.YResolution = min(iScreenH - 40, max(680, iScreenH * 88 / 100))
 
-		screen.setRenderInterfaceOnly(True)
+		screen.setRenderInterfaceOnly(False)
 		screen.showScreen(PopupStates.POPUPSTATE_IMMEDIATE, False)
-		screen.setDimensions(0, 0, self.XResolution, self.YResolution)
-		screen.addDDSGFC(self.BACKGROUND_ID, ArtFileMgr.getInterfaceArtInfo("MAINMENU_SLIDESHOW_LOAD").getPath(), 0, 0, self.XResolution, self.YResolution, WidgetTypes.WIDGET_GENERAL, -1, -1)
+		screen.setDimensions((iScreenW - self.XResolution) / 2, (iScreenH - self.YResolution) / 2, self.XResolution, self.YResolution)
+		screen.showWindowBackground(False)
+		screen.addDDSGFC(self.BACKGROUND_ID, "Art/Interface/Screens/TradeRoutes/Background.dds", 0, 0, self.XResolution, self.YResolution, WidgetTypes.WIDGET_GENERAL, -1, -1)
 		screen.addDDSGFC("ExpertQueueTopPanel", ArtFileMgr.getInterfaceArtInfo("INTERFACE_SCREEN_TITLE").getPath(), 0, 0, self.XResolution, 55, WidgetTypes.WIDGET_GENERAL, -1, -1)
 		screen.addDDSGFC("ExpertQueueBottomPanel", ArtFileMgr.getInterfaceArtInfo("INTERFACE_SCREEN_TAB_OFF").getPath(), 0, self.YResolution - 55, self.XResolution, 55, WidgetTypes.WIDGET_GENERAL, -1, -1)
-		screen.showWindowBackground(False)
+		szBorder = "Art/Interface/Screens/TradeRoutes/Pixel.dds"
+		iBorder = 2
+		screen.addDDSGFC("ExpertQueueBorderTop", szBorder, 0, 0, self.XResolution, iBorder, WidgetTypes.WIDGET_GENERAL, -1, -1)
+		screen.addDDSGFC("ExpertQueueBorderBottom", szBorder, 0, self.YResolution - iBorder, self.XResolution, iBorder, WidgetTypes.WIDGET_GENERAL, -1, -1)
+		screen.addDDSGFC("ExpertQueueBorderLeft", szBorder, 0, 0, iBorder, self.YResolution, WidgetTypes.WIDGET_GENERAL, -1, -1)
+		screen.addDDSGFC("ExpertQueueBorderRight", szBorder, self.XResolution - iBorder, 0, iBorder, self.YResolution, WidgetTypes.WIDGET_GENERAL, -1, -1)
 
 		szTitle = u"<font=4b>" + localText.getText("TXT_KEY_EXPERT_QUEUE_SCREEN_TITLE", ()).upper() + u"</font>"
 		screen.setText("ExpertQueueTitle", "Background", localText.changeTextColor(szTitle, ColorTypes.COLOR_FONT_CREAM), CvUtil.FONT_CENTER_JUSTIFY, self.XResolution / 2, 4, 0, FontTypes.TITLE_FONT, WidgetTypes.WIDGET_GENERAL, -1, -1)
@@ -96,11 +106,12 @@ class CvExpertQueueScreen:
 		self.RIGHT_X = self.MARGIN * 2 + self.LEFT_W
 		self.RIGHT_W = self.XResolution - self.RIGHT_X - self.MARGIN
 		self.BOTTOM = self.YResolution - 70
-		self.QUEUE_H = self.BOTTOM - self.TOP - (self.BUTTON_H + 10)
+		self.QUEUE_H = self.BOTTOM - self.TOP - (self.BUTTON_H + 10) - 50
+		self.SUMMARY_Y = self.TOP + self.QUEUE_H + 6
 
 		# queue action buttons
 		iButtonW = (self.LEFT_W - 5 * 6) / 6
-		iY = self.TOP + self.QUEUE_H + 10
+		iY = self.SUMMARY_Y + 50
 		iX = self.MARGIN
 		for (iTag, szKey) in [(BTN_TOP, "TXT_KEY_EXPERT_QUEUE_TOP"), (BTN_UP, "TXT_KEY_EXPERT_QUEUE_UP"), (BTN_DOWN, "TXT_KEY_EXPERT_QUEUE_DOWN"), (BTN_BOTTOM, "TXT_KEY_EXPERT_QUEUE_BOTTOM"), (BTN_REMOVE, "TXT_KEY_EXPERT_QUEUE_REMOVE"), (BTN_CLEAR, "TXT_KEY_EXPERT_QUEUE_CLEAR")]:
 			screen.setButtonGFC("ExpertQueueButton" + str(iTag), localText.getText(szKey, ()), "", iX, iY, iButtonW, self.BUTTON_H, WidgetTypes.WIDGET_GENERAL, iTag, -1, ButtonStyles.BUTTON_STYLE_STANDARD)
@@ -138,16 +149,24 @@ class CvExpertQueueScreen:
 			self.iSelectedID = -1
 
 		iW = self.LEFT_W
-		screen.addTableControlGFC(self.QUEUE_TABLE, 5, self.MARGIN, self.TOP, iW, self.QUEUE_H, True, False, 32, 32, TableStyles.TABLE_STYLE_STANDARD)
+		screen.addTableControlGFC(self.QUEUE_TABLE, 7, self.MARGIN, self.TOP, iW, self.QUEUE_H, True, False, 32, 32, TableStyles.TABLE_STYLE_STANDARD)
 		screen.setStyle(self.QUEUE_TABLE, "Table_StandardCiv_Style")
 		screen.enableSelect(self.QUEUE_TABLE, True)
+		iColW = iW - 40 - 20
 		screen.setTableColumnHeader(self.QUEUE_TABLE, 0, u"#", 40)
-		screen.setTableColumnHeader(self.QUEUE_TABLE, 1, localText.getText("TXT_KEY_EXPERT_QUEUE_COL_EXPERT", ()), iW * 30 / 100)
-		screen.setTableColumnHeader(self.QUEUE_TABLE, 2, localText.getText("TXT_KEY_EXPERT_QUEUE_COL_TARGET", ()), iW * 24 / 100)
-		screen.setTableColumnHeader(self.QUEUE_TABLE, 3, localText.getText("TXT_KEY_EXPERT_QUEUE_COL_JOB", ()), iW * 30 / 100)
-		screen.setTableColumnHeader(self.QUEUE_TABLE, 4, localText.getText("TXT_KEY_EXPERT_QUEUE_COL_SCHOOLS", ()), iW * 16 / 100 - 50)
+		screen.setTableColumnHeader(self.QUEUE_TABLE, 1, localText.getText("TXT_KEY_EXPERT_QUEUE_COL_EXPERT", ()), iColW * 23 / 100)
+		screen.setTableColumnHeader(self.QUEUE_TABLE, 2, localText.getText("TXT_KEY_EXPERT_QUEUE_COL_TARGET", ()), iColW * 16 / 100)
+		screen.setTableColumnHeader(self.QUEUE_TABLE, 3, localText.getText("TXT_KEY_EXPERT_QUEUE_COL_JOB", ()), iColW * 20 / 100)
+		screen.setTableColumnHeader(self.QUEUE_TABLE, 4, localText.getText("TXT_KEY_EXPERT_QUEUE_COL_SCHOOLS", ()), iColW * 9 / 100)
+		screen.setTableColumnHeader(self.QUEUE_TABLE, 5, localText.getText("TXT_KEY_EXPERT_QUEUE_COL_STUDENT", ()), iColW * 22 / 100)
+		screen.setTableColumnHeader(self.QUEUE_TABLE, 6, localText.getText("TXT_KEY_EXPERT_QUEUE_COL_COST", ()), iColW * 10 / 100)
 
 		lCities = self.getCities()
+		# [number of students, (school city ID, turns to graduation) per entry]: the student expected to fill it
+		lPlan = player.getExpertQueueStudentPlan()
+		iNumStudents = lPlan[0]
+		iCovered = 0
+		iTotalCost = 0
 		self.lQueueRows = []
 		for i in range(player.getExpertQueueSize()):
 			iID = player.getExpertQueueEntryID(i)
@@ -174,6 +193,25 @@ class CvExpertQueueScreen:
 			if iSchools == 0:
 				szSchools = localText.changeTextColor(szSchools, ColorTypes.COLOR_RED)
 
+			# student: green if a student in a school is expected to become this expert, red if over-queued
+			(iSchoolID, iTurns) = lPlan[i + 1]
+			pSchool = None
+			if iSchoolID >= 0:
+				pSchool = player.getCity(iSchoolID)
+				if pSchool.isNone():
+					pSchool = None
+			if pSchool != None:
+				iCovered += 1
+				szStudent = localText.changeTextColor(localText.getText("TXT_KEY_EXPERT_QUEUE_STUDENT_CELL", (pSchool.getName(), iTurns)), ColorTypes.COLOR_GREEN)
+			else:
+				szStudent = localText.changeTextColor(localText.getText("TXT_KEY_EXPERT_QUEUE_STUDENT_NONE", ()), ColorTypes.COLOR_RED)
+
+			iCost = self.getCost(lCities, pSchool, iUnit, iCity)
+			szCost = u"-"
+			if iCost >= 0:
+				iTotalCost += iCost
+				szCost = u"%d%c" % (iCost, CyGame().getSymbolID(FontSymbols.GOLD_CHAR))
+
 			szNumber = u"%d" % (i + 1)
 			szExpert = gc.getUnitInfo(iUnit).getDescription()
 			if iID == self.iSelectedID:
@@ -188,7 +226,33 @@ class CvExpertQueueScreen:
 			screen.setTableText(self.QUEUE_TABLE, 2, i, szTarget, "", WidgetTypes.WIDGET_EXPERT_QUEUE, iID, 0, CvUtil.FONT_LEFT_JUSTIFY)
 			screen.setTableText(self.QUEUE_TABLE, 3, i, szJob, "", WidgetTypes.WIDGET_EXPERT_QUEUE, iID, 0, CvUtil.FONT_LEFT_JUSTIFY)
 			screen.setTableText(self.QUEUE_TABLE, 4, i, szSchools, "", WidgetTypes.WIDGET_EXPERT_QUEUE, iID, 1, CvUtil.FONT_CENTER_JUSTIFY)
+			screen.setTableText(self.QUEUE_TABLE, 5, i, szStudent, "", WidgetTypes.WIDGET_EXPERT_QUEUE, iID, 0, CvUtil.FONT_LEFT_JUSTIFY)
+			screen.setTableText(self.QUEUE_TABLE, 6, i, szCost, "", WidgetTypes.WIDGET_EXPERT_QUEUE, iID, 0, CvUtil.FONT_RIGHT_JUSTIFY)
 			self.lQueueRows.append(iID)
+
+		szSummary = localText.getText("TXT_KEY_EXPERT_QUEUE_SUMMARY", (iNumStudents, iCovered, player.getExpertQueueSize(), iTotalCost))
+		screen.setLabel("ExpertQueueSummary", "Background", szSummary, CvUtil.FONT_LEFT_JUSTIFY, self.MARGIN, self.SUMMARY_Y, 0, FontTypes.GAME_FONT, WidgetTypes.WIDGET_GENERAL, -1, -1)
+		screen.setLabel("ExpertQueueListHelp", "Background", localText.getText("TXT_KEY_EXPERT_QUEUE_LIST_HELP", ()), CvUtil.FONT_LEFT_JUSTIFY, self.MARGIN, self.SUMMARY_Y + 22, 0, FontTypes.GAME_FONT, WidgetTypes.WIDGET_GENERAL, -1, -1)
+
+	def getCost(self, lCities, pSchool, iUnit, iCity):
+		# tuition at the school whose student is expected to take the entry; else the cheapest school
+		# that can train it within its limits; else the cheapest school that can teach it at all; -1 = none
+		if pSchool != None and pSchool.getSpecialistTuition(iUnit) >= 0:
+			return pSchool.getSpecialistTuition(iUnit)
+		iBest = -1
+		iBestAny = -1
+		for pCity in lCities:
+			iPrice = pCity.getSpecialistTuition(iUnit)
+			if iPrice < 0:
+				continue
+			if iBestAny < 0 or iPrice < iBestAny:
+				iBestAny = iPrice
+			iReason = pCity.getExpertQueueSkipReason(iUnit, iCity)
+			if (iReason == SKIP_FITS or iReason == SKIP_NO_GOLD) and (iBest < 0 or iPrice < iBest):
+				iBest = iPrice
+		if iBest >= 0:
+			return iBest
+		return iBestAny
 
 	# ---------------------------------------------------------------- add panel
 
@@ -365,8 +429,12 @@ class CvExpertQueueScreen:
 			if szName == self.QUEUE_TABLE:
 				iRow = inputClass.getMouseY()
 				if iRow >= 0 and iRow < len(self.lQueueRows):
-					self.iSelectedID = self.lQueueRows[iRow]
-					self.drawQueue()
+					if inputClass.getFlags() & MouseFlags.MOUSE_RBUTTONUP:
+						# right-click removes the entry (the DLL widget does the same; removing an ID twice does nothing)
+						self.sendAction(PlayerActionTypes.PLAYER_ACTION_EXPERT_QUEUE_REMOVE, self.lQueueRows[iRow], -1, -1)
+					else:
+						self.iSelectedID = self.lQueueRows[iRow]
+						self.drawQueue()
 				return 1
 			if szName == self.ADD_TABLE:
 				iRow = inputClass.getMouseY()
@@ -377,6 +445,20 @@ class CvExpertQueueScreen:
 					elif iKind == ROW_ADD_FREE:
 						self.sendAction(PlayerActionTypes.PLAYER_ACTION_EXPERT_QUEUE_ADD_FREE, iData, self.iCityID, -1)
 				return 1
+
+		elif inputClass.getNotifyCode() == NotifyCode.NOTIFY_CHARACTER:
+			# arrow keys move the selected entry, Delete removes it
+			if self.iSelectedID >= 0:
+				iKey = inputClass.getData()
+				if iKey == int(InputTypes.KB_UP):
+					self.sendAction(PlayerActionTypes.PLAYER_ACTION_EXPERT_QUEUE_MOVE, self.iSelectedID, -1, -1)
+					return 1
+				if iKey == int(InputTypes.KB_DOWN):
+					self.sendAction(PlayerActionTypes.PLAYER_ACTION_EXPERT_QUEUE_MOVE, self.iSelectedID, 1, -1)
+					return 1
+				if iKey == int(InputTypes.KB_DELETE):
+					self.sendAction(PlayerActionTypes.PLAYER_ACTION_EXPERT_QUEUE_REMOVE, self.iSelectedID, -1, -1)
+					return 1
 
 		elif inputClass.getNotifyCode() == NotifyCode.NOTIFY_CLICKED:
 			if inputClass.getButtonType() == WidgetTypes.WIDGET_GENERAL:

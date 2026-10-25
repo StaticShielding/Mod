@@ -434,6 +434,7 @@ public:
 	int countExpertQueueEntries(int iCityID, int iProfession, int iCityPlot) const;
 	int getExpertQueueRevision() const;
 	bool isExpertQueueTeachable(int iUnit) const;
+	python::list getExpertQueueStudentPlan() const;
 	int getExpertUnitForProfession(int iProfession) const;
 	// expert queue - end
 

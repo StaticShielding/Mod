@@ -794,6 +794,7 @@ public:
 	int getExpertQueueSkipReason(UnitTypes eUnit, int iTargetCityID, const ExpertTravelList* pTravel) const;
 	bool doExpertQueueGraduation(int iStudentId);
 	bool trainExpertQueueEntry(int iStudentId, int iEntryID);
+	int getExpertQueueStudentTurns(const CvUnit& kUnit) const; // turns until kUnit graduates, -1 = not a student
 	int getExpertMinTeachLevel() const;
 	int getExpertMaxTravelTurns() const;
 	void setExpertSchoolSettings(int iMinTeachLevel, int iMaxTravelTurns);

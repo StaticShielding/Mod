@@ -763,5 +763,45 @@
 		<English>%s1 has no school.</English>
 		<German>%s1 hat keine Schule.</German>
 	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_RIGHT_CLICK_HINT_JOB</Tag>
+		<English>[COLOR_HIGHLIGHT_TEXT]Right-click:[COLOR_REVERT] request an expert for this job (%d1 queued as %s2)</English>
+		<German>[COLOR_HIGHLIGHT_TEXT]Rechtsklick:[COLOR_REVERT] Experten für diese Arbeit anfordern (%d1 als %s2 eingeplant)</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_JOB_POPUP_FREE_UNIT</Tag>
+		<English>%s1 (no job, only walks here)</English>
+		<German>%s1 (ohne Arbeit, geht nur hierher)</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_COL_STUDENT</Tag>
+		<English>Student</English>
+		<German>Schüler</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_COL_COST</Tag>
+		<English>Cost</English>
+		<German>Kosten</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_STUDENT_CELL</Tag>
+		<English>%s1 (%d2 turns)</English>
+		<German>%s1 (%d2 Runden)</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_STUDENT_NONE</Tag>
+		<English>none yet</English>
+		<German>noch keiner</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_SUMMARY</Tag>
+		<English>Students in schools: %d1 - queued experts with a student: %d2 of %d3 - total cost: %d4[ICON_GOLD]</English>
+		<German>Schüler in Schulen: %d1 - eingeplante Experten mit Schüler: %d2 von %d3 - Gesamtkosten: %d4[ICON_GOLD]</German>
+	</TEXT>
+	<TEXT>
+		<Tag>TXT_KEY_EXPERT_QUEUE_LIST_HELP</Tag>
+		<English>Right-click an entry to remove it. The arrow keys up/down move the selected entry.</English>
+		<German>Rechtsklick auf einen Eintrag entfernt ihn. Die Pfeiltasten hoch/runter verschieben den ausgewählten Eintrag.</German>
+	</TEXT>
 	<!-- expert queue - end -->
 </Civ4GameText>

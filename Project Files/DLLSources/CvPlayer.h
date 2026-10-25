@@ -834,6 +834,11 @@ public:
 	int getExpertQueueRevision() const;
 	bool isExpertQueueTeachable(UnitTypes eUnit) const;
 	UnitTypes getExpertUnitForProfession(ProfessionTypes eProfession) const;
+	bool isExpertQueueJobExpert(UnitTypes eUnit) const;      // expert for a colony job (citizen profession)
+	bool isExpertQueueMilitaryExpert(UnitTypes eUnit) const; // expert for a soldier/dragoon/artillery profession
+	bool isExpertQueueFreeUnitForBuilding(UnitTypes eUnit, BuildingTypes eBuilding) const;
+	// UI only: the student expected to fill each queue entry (per entry: school city ID or -1, turns to graduation)
+	void getExpertQueueStudentPlan(std::vector<std::pair<int, int> >& aPlan, int& iNumStudents) const;
 	void addExpertQueueEntry(UnitTypes eUnit, int iCityID, ProfessionTypes eProfession, int iCityPlot);
 	void removeExpertQueueEntry(int iID);
 	void moveExpertQueueEntry(int iID, int iDelta);

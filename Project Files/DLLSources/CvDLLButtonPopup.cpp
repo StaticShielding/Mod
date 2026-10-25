@@ -1332,6 +1332,32 @@ void CvDLLButtonPopup::OnOkClicked(CvPopup* pPopup, PopupReturn *pPopupReturn, C
 					gDLL->sendPlayerAction(ePlayer, PLAYER_ACTION_EXPERT_QUEUE_REMOVE, aiIDs[i], -1, -1);
 				}
 			}
+			// experts without a job (school, stockade/fort): spinner index NUM_PROFESSION_TYPES + unit
+			for (UnitTypes eUnit = FIRST_UNIT; eUnit < NUM_UNIT_TYPES; ++eUnit)
+			{
+				const int iWanted = pPopupReturn->getSpinnerWidgetValue(NUM_PROFESSION_TYPES + eUnit);
+				if (iWanted < 0)
+				{
+					continue;
+				}
+				std::vector<int> aiIDs;
+				for (int i = 0; i < kPlayer.getExpertQueueSize(); ++i)
+				{
+					const CvPlayer::ExpertQueueEntry& kEntry = kPlayer.getExpertQueueEntry(i);
+					if (kEntry.iCityID == pCity->getID() && kEntry.eProfession == NO_PROFESSION && kEntry.eUnit == eUnit)
+					{
+						aiIDs.push_back(kEntry.iID);
+					}
+				}
+				for (int i = (int)aiIDs.size(); i < iWanted; ++i)
+				{
+					gDLL->sendPlayerAction(ePlayer, PLAYER_ACTION_EXPERT_QUEUE_ADD_FREE, eUnit, pCity->getID(), -1);
+				}
+				for (int i = (int)aiIDs.size() - 1; i >= iWanted; --i)
+				{
+					gDLL->sendPlayerAction(ePlayer, PLAYER_ACTION_EXPERT_QUEUE_REMOVE, aiIDs[i], -1, -1);
+				}
+			}
 		}
 		break;
 	// expert queue - end
@@ -3837,12 +3863,40 @@ bool CvDLLButtonPopup::launchExpertQueueJobPopup(CvPopup* pPopup, CvPopupInfo &i
 
 		const int iQueued = kPlayer.countExpertQueueEntries(pCity->getID(), eProfession, (pPlot != NULL) ? iCityPlot : -1);
 
+		// one control per row, control first: the popup is narrow and clipped text squeezed between icon and spinner
 		gDLL->getInterfaceIFace()->popupStartHLayout(pPopup, 0);
-		gDLL->getInterfaceIFace()->popupAddGenericButton(pPopup, L"", GC.getUnitInfo(eExpert).getButton(), -1, WIDGET_PEDIA_JUMP_TO_UNIT, eExpert);
-		gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, szText);
 		gDLL->getInterfaceIFace()->popupCreateSpinBox(pPopup, eProfession, L"", iQueued, 1, std::max(iMaxPerJob, iQueued), 0);
+		gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, szText);
 		gDLL->getInterfaceIFace()->popupEndLayout(pPopup);
 		++iNumJobs;
+	}
+
+	// school: experts without a job (soldiers, pioneers, scouts, ...); stockade/fort: military experts.
+	// They only get a go-to order to this colony.
+	if (pPlot == NULL)
+	{
+		for (UnitTypes eUnit = FIRST_UNIT; eUnit < NUM_UNIT_TYPES; ++eUnit)
+		{
+			if (!kPlayer.isExpertQueueFreeUnitForBuilding(eUnit, eBuilding))
+			{
+				continue;
+			}
+			int iQueued = 0;
+			for (int i = 0; i < kPlayer.getExpertQueueSize(); ++i)
+			{
+				const CvPlayer::ExpertQueueEntry& kEntry = kPlayer.getExpertQueueEntry(i);
+				if (kEntry.iCityID == pCity->getID() && kEntry.eProfession == NO_PROFESSION && kEntry.eUnit == eUnit)
+				{
+					++iQueued;
+				}
+			}
+			const CvWString szText = gDLL->getText("TXT_KEY_EXPERT_QUEUE_JOB_POPUP_FREE_UNIT", GC.getUnitInfo(eUnit).getTextKeyWide());
+			gDLL->getInterfaceIFace()->popupStartHLayout(pPopup, 0);
+			gDLL->getInterfaceIFace()->popupCreateSpinBox(pPopup, NUM_PROFESSION_TYPES + eUnit, L"", iQueued, 1, std::max(9, iQueued), 0);
+			gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, szText);
+			gDLL->getInterfaceIFace()->popupEndLayout(pPopup);
+			++iNumJobs;
+		}
 	}
 
 	if (iNumJobs == 0)

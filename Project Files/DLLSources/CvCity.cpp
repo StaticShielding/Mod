@@ -12319,6 +12319,19 @@ bool CvCity::trainExpertQueueEntry(int iStudentId, int iEntryID)
 	}
 	return true;
 }
+
+// Turns until kUnit graduates (same output formula as the YIELD_EDUCATION case of doYields), -1 = not a student.
+int CvCity::getExpertQueueStudentTurns(const CvUnit& kUnit) const
+{
+	const ProfessionTypes eProfession = kUnit.getProfession();
+	if (eProfession == NO_PROFESSION || GC.getProfessionInfo(eProfession).getYieldsProduced(0) != YIELD_EDUCATION)
+	{
+		return -1;
+	}
+	const int iOutput = std::max(1, getProfessionOutput(eProfession, &kUnit, NULL) * getBaseYieldRateModifier(YIELD_EDUCATION) / 100);
+	const int iNeeded = std::max(0, educationThreshold() - kUnit.getYieldStored());
+	return (iNeeded + iOutput - 1) / iOutput;
+}
 // expert queue - end
 
 /** NBMOD EDU **/
