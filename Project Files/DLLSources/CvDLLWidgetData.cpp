@@ -1191,17 +1191,6 @@ bool CvDLLWidgetData::executeAltAction(const CvWidgetDataStruct &widgetDataStruc
 	case WIDGET_CITY_PLOT_INFO:
 		bHandled = doExpertQueueJobPopup(widgetDataStruct);
 		break;
-	case WIDGET_EXPERT_QUEUE:
-		// right-click on an entry of the Expert Queue screen removes it (network action, synced)
-		if (widgetDataStruct.m_iData1 >= 0)
-		{
-			gDLL->sendPlayerAction(GC.getGameINLINE().getActivePlayer(), PLAYER_ACTION_EXPERT_QUEUE_REMOVE, widgetDataStruct.m_iData1, -1, -1);
-		}
-		else
-		{
-			bHandled = false;
-		}
-		break;
 	// expert queue - end
 
 	default:

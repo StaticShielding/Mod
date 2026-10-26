@@ -429,12 +429,8 @@ class CvExpertQueueScreen:
 			if szName == self.QUEUE_TABLE:
 				iRow = inputClass.getMouseY()
 				if iRow >= 0 and iRow < len(self.lQueueRows):
-					if inputClass.getFlags() & MouseFlags.MOUSE_RBUTTONUP:
-						# right-click removes the entry (the DLL widget does the same; removing an ID twice does nothing)
-						self.sendAction(PlayerActionTypes.PLAYER_ACTION_EXPERT_QUEUE_REMOVE, self.lQueueRows[iRow], -1, -1)
-					else:
-						self.iSelectedID = self.lQueueRows[iRow]
-						self.drawQueue()
+					self.iSelectedID = self.lQueueRows[iRow]
+					self.drawQueue()
 				return 1
 			if szName == self.ADD_TABLE:
 				iRow = inputClass.getMouseY()
@@ -447,8 +443,9 @@ class CvExpertQueueScreen:
 				return 1
 
 		elif inputClass.getNotifyCode() == NotifyCode.NOTIFY_CHARACTER:
-			# arrow keys move the selected entry, Delete removes it
-			if self.iSelectedID >= 0:
+			# arrow keys move the selected entry, Delete removes it. Every key sends NOTIFY_CHARACTER
+			# on press and on release; getID() is 1 only on press (same as the shift handling in other screens).
+			if self.iSelectedID >= 0 and inputClass.getID() != 0:
 				iKey = inputClass.getData()
 				if iKey == int(InputTypes.KB_UP):
 					self.sendAction(PlayerActionTypes.PLAYER_ACTION_EXPERT_QUEUE_MOVE, self.iSelectedID, -1, -1)

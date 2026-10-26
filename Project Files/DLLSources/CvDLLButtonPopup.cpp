@@ -3838,8 +3838,15 @@ bool CvDLLButtonPopup::launchExpertQueueJobPopup(CvPopup* pPopup, CvPopupInfo &i
 			}
 		}
 
-		// "Expert Weaver - Weaver: (wool) -> (cloth)"
-		CvWString szText = CvWString::format(L"%s - %s:", GC.getUnitInfo(eExpert).getDescription(), kProfession.getDescription());
+		// line 1: job name without the "(Hemp)"-style suffix; the yields on line 2 tell such jobs apart
+		CvWString szName = kProfession.getDescription();
+		const std::wstring::size_type iParenthesis = szName.find(L" (");
+		if (iParenthesis != std::wstring::npos && iParenthesis > 0)
+		{
+			szName = szName.substr(0, iParenthesis);
+		}
+		// line 2: "(wool) -> (cloth)", indented to sit roughly under the name
+		CvWString szText = L"          ";
 		for (int i = 0; i < kProfession.getNumYieldsConsumed(); ++i)
 		{
 			const YieldTypes eYield = (YieldTypes)kProfession.getYieldsConsumed(i);
@@ -3863,11 +3870,14 @@ bool CvDLLButtonPopup::launchExpertQueueJobPopup(CvPopup* pPopup, CvPopupInfo &i
 
 		const int iQueued = kPlayer.countExpertQueueEntries(pCity->getID(), eProfession, (pPlot != NULL) ? iCityPlot : -1);
 
-		// one control per row, control first: the popup is narrow and clipped text squeezed between icon and spinner
+		// two lines per job: [expert icon] [job name] [number] / [input -> output]. The popup width is
+		// fixed, so line 1 must stay short (a long text there was clipped).
 		gDLL->getInterfaceIFace()->popupStartHLayout(pPopup, 0);
+		gDLL->getInterfaceIFace()->popupAddGenericButton(pPopup, L"", GC.getUnitInfo(eExpert).getButton(), -1, WIDGET_PEDIA_JUMP_TO_UNIT, eExpert);
+		gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, szName);
 		gDLL->getInterfaceIFace()->popupCreateSpinBox(pPopup, eProfession, L"", iQueued, 1, std::max(iMaxPerJob, iQueued), 0);
-		gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, szText);
 		gDLL->getInterfaceIFace()->popupEndLayout(pPopup);
+		gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, szText);
 		++iNumJobs;
 	}
 
@@ -3890,10 +3900,11 @@ bool CvDLLButtonPopup::launchExpertQueueJobPopup(CvPopup* pPopup, CvPopupInfo &i
 					++iQueued;
 				}
 			}
-			const CvWString szText = gDLL->getText("TXT_KEY_EXPERT_QUEUE_JOB_POPUP_FREE_UNIT", GC.getUnitInfo(eUnit).getTextKeyWide());
+			// one line: [unit icon] [unit name] [number]
 			gDLL->getInterfaceIFace()->popupStartHLayout(pPopup, 0);
+			gDLL->getInterfaceIFace()->popupAddGenericButton(pPopup, L"", GC.getUnitInfo(eUnit).getButton(), -1, WIDGET_PEDIA_JUMP_TO_UNIT, eUnit);
+			gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, GC.getUnitInfo(eUnit).getDescription());
 			gDLL->getInterfaceIFace()->popupCreateSpinBox(pPopup, NUM_PROFESSION_TYPES + eUnit, L"", iQueued, 1, std::max(9, iQueued), 0);
-			gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, szText);
 			gDLL->getInterfaceIFace()->popupEndLayout(pPopup);
 			++iNumJobs;
 		}

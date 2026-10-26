@@ -769,11 +769,6 @@
 		<German>[COLOR_HIGHLIGHT_TEXT]Rechtsklick:[COLOR_REVERT] Experten für diese Arbeit anfordern (%d1 als %s2 eingeplant)</German>
 	</TEXT>
 	<TEXT>
-		<Tag>TXT_KEY_EXPERT_QUEUE_JOB_POPUP_FREE_UNIT</Tag>
-		<English>%s1 (no job, only walks here)</English>
-		<German>%s1 (ohne Arbeit, geht nur hierher)</German>
-	</TEXT>
-	<TEXT>
 		<Tag>TXT_KEY_EXPERT_QUEUE_COL_STUDENT</Tag>
 		<English>Student</English>
 		<German>Schüler</German>
@@ -800,8 +795,8 @@
 	</TEXT>
 	<TEXT>
 		<Tag>TXT_KEY_EXPERT_QUEUE_LIST_HELP</Tag>
-		<English>Right-click an entry to remove it. The arrow keys up/down move the selected entry.</English>
-		<German>Rechtsklick auf einen Eintrag entfernt ihn. Die Pfeiltasten hoch/runter verschieben den ausgewählten Eintrag.</German>
+		<English>Select an entry: the arrow keys up/down move it, Delete removes it.</English>
+		<German>Eintrag auswählen: Pfeiltasten hoch/runter verschieben ihn, Entf entfernt ihn.</German>
 	</TEXT>
 	<!-- expert queue - end -->
 </Civ4GameText>
