@@ -3838,15 +3838,15 @@ bool CvDLLButtonPopup::launchExpertQueueJobPopup(CvPopup* pPopup, CvPopupInfo &i
 			}
 		}
 
-		// line 1: job name without the "(Hemp)"-style suffix; the yields on line 2 tell such jobs apart
+		// job name without the "(Hemp)"-style suffix; the yields after it tell such jobs apart
 		CvWString szName = kProfession.getDescription();
 		const std::wstring::size_type iParenthesis = szName.find(L" (");
 		if (iParenthesis != std::wstring::npos && iParenthesis > 0)
 		{
 			szName = szName.substr(0, iParenthesis);
 		}
-		// line 2: "(wool) -> (cloth)", indented to sit roughly under the name
-		CvWString szText = L"          ";
+		// "Weaver: (wool) -> (cloth)"
+		CvWString szText = szName + L":";
 		for (int i = 0; i < kProfession.getNumYieldsConsumed(); ++i)
 		{
 			const YieldTypes eYield = (YieldTypes)kProfession.getYieldsConsumed(i);
@@ -3870,14 +3870,13 @@ bool CvDLLButtonPopup::launchExpertQueueJobPopup(CvPopup* pPopup, CvPopupInfo &i
 
 		const int iQueued = kPlayer.countExpertQueueEntries(pCity->getID(), eProfession, (pPlot != NULL) ? iCityPlot : -1);
 
-		// two lines per job: [expert icon] [job name] [number] / [input -> output]. The popup width is
-		// fixed, so line 1 must stay short (a long text there was clipped).
+		// one line per job: [expert icon] [job: input -> output] [number]. The popup width is fixed,
+		// so the text must stay short (the expert name in front of it made it too long and clipped it).
 		gDLL->getInterfaceIFace()->popupStartHLayout(pPopup, 0);
 		gDLL->getInterfaceIFace()->popupAddGenericButton(pPopup, L"", GC.getUnitInfo(eExpert).getButton(), -1, WIDGET_PEDIA_JUMP_TO_UNIT, eExpert);
-		gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, szName);
+		gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, szText);
 		gDLL->getInterfaceIFace()->popupCreateSpinBox(pPopup, eProfession, L"", iQueued, 1, std::max(iMaxPerJob, iQueued), 0);
 		gDLL->getInterfaceIFace()->popupEndLayout(pPopup);
-		gDLL->getInterfaceIFace()->popupSetBodyString(pPopup, szText);
 		++iNumJobs;
 	}
 
