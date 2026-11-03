@@ -2452,6 +2452,7 @@ int CvPlayerAI::AI_targetCityValue(CvCity* pCity, bool bRandomize, bool bIgnoreA
 
 CvCity* CvPlayerAI::AI_findTargetCity(CvArea* pArea)
 {
+	MOD_PROFILE_PLAYER("CvPlayerAI::AI_findTargetCity", *this);
 	CvCity* pLoopCity;
 	CvCity* pBestCity;
 	int iValue;
@@ -12683,6 +12684,7 @@ int CvPlayerAI::AI_getOverpopulationPercent()
 
 int CvPlayerAI::AI_countNumHomedUnits(CvCity* pCity, UnitAITypes eUnitAI, UnitAIStates eUnitAIState)
 {
+	MOD_PROFILE_PLAYER("CvPlayerAI::AI_countNumHomedUnits", *this);
 	int iCount = 0;
 
 	int iLoop;
@@ -12726,6 +12728,7 @@ bool CvPlayerAI::AI_isPotentialRaidTarget(PlayerTypes ePlayer)
 
 bool CvPlayerAI::AI_hasPotentialRaidTarget()
 {
+	MOD_PROFILE_PLAYER("CvPlayerAI::AI_hasPotentialRaidTarget", *this);
 	for (int iPlayer = 0; iPlayer < MAX_PLAYERS; ++iPlayer)
 	{
 		if (AI_isPotentialRaidTarget((PlayerTypes)iPlayer))
@@ -12739,6 +12742,7 @@ bool CvPlayerAI::AI_hasPotentialRaidTarget()
 
 int CvPlayerAI::AI_getNumPotentialRaids()
 {
+	MOD_PROFILE_PLAYER("CvPlayerAI::AI_getNumPotentialRaids", *this);
 	int iCount = 0;
 
 	if (isNative())

@@ -14,11 +14,22 @@ static __declspec(naked)unsigned __int64 __cdecl RDTSC(void)
 Profiler::Profiler(const char* szName)
 	: m_szName(szName)
 	, m_iStartTime(RDTSC())
+	, m_bStopped(false)
 {
 }
 
 Profiler::~Profiler()
 {
+	stop();
+}
+
+void Profiler::stop()
+{
+	if (m_bStopped)
+	{
+		return;
+	}
+	m_bStopped = true;
 	unsigned __int64 iTime = RDTSC();
 	iTime -= m_iStartTime;
 	GC.getProfiler().addSample(iTime, m_szName);

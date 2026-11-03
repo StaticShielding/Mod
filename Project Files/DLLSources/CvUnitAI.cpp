@@ -3417,7 +3417,10 @@ void CvUnitAI::AI_defensiveBraveMove()
 
 	CvPlayerAI& kOwner = GET_PLAYER(getOwner());
 
+	MOD_PROFILE_PLAYER_SECTION_BEGIN(kProfileDanger, "CvUnitAI::AI_defensiveBraveMove plot danger", kOwner)
 	bool bDanger = kOwner.AI_getPlotDanger(plot(), 2, false);
+	MOD_PROFILE_SECTION_END(kProfileDanger)
+	MOD_PROFILE_PLAYER_SECTION_BEGIN(kProfileCity, "CvUnitAI::AI_defensiveBraveMove in-city decisions", kOwner)
 
 	if (pCity != NULL)
 	{
@@ -3535,6 +3538,8 @@ void CvUnitAI::AI_defensiveBraveMove()
 			}
 		}
 	}
+
+	MOD_PROFILE_SECTION_END(kProfileCity)
 
 	if (AI_getUnitAIState() == UNITAI_STATE_BEARING_GIFTS)
 	{
@@ -6263,6 +6268,7 @@ void CvUnitAI::AI_cityAutomated()
 // R&R, ray, Natives raiding party - START
 bool CvUnitAI::AI_travelToEuropeColonyRaidTarget(int iMinAttitude, int iMaxAttitude, int iRange, int iFlags)
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_travelToEuropeColonyRaidTarget", GET_PLAYER(getOwnerINLINE()));
 	int iX, iY;
 	if (iRange == -1)
 	{
@@ -6339,6 +6345,7 @@ bool CvUnitAI::AI_travelToEuropeColonyRaidTarget(int iMinAttitude, int iMaxAttit
 
 bool CvUnitAI::AI_travelToEuropeColony(int iMinAttitude, int iMaxAttitude, int iRange)
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_travelToEuropeColony", GET_PLAYER(getOwnerINLINE()));
 	int iX, iY;
 	if (iRange == -1)
 	{
@@ -6402,6 +6409,7 @@ bool CvUnitAI::AI_travelToEuropeColony(int iMinAttitude, int iMaxAttitude, int i
 
 bool CvUnitAI::AI_guardHomeColony()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_guardHomeColony", GET_PLAYER(getOwnerINLINE()));
 	if (getHomeCity() != NULL)
 	{
 		CvPlot* pHomePlot = getHomeCity()->plot();
@@ -6424,6 +6432,7 @@ bool CvUnitAI::AI_guardHomeColony()
 
 bool CvUnitAI::AI_findNewHomeColony()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_findNewHomeColony", GET_PLAYER(getOwnerINLINE()));
 	int iBestValue = MAX_INT;
 	CvCity* pBestCity = NULL;
 
@@ -8720,6 +8729,7 @@ bool CvUnitAI::AI_betterJob()
 
 bool CvUnitAI::AI_upgradeProfession()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_upgradeProfession", GET_PLAYER(getOwnerINLINE()));
 	if (getProfession() == NO_PROFESSION)
 	{
 		return false;
@@ -9992,6 +10002,7 @@ bool CvUnitAI::AI_breakAutomation()
 // Returns true if a group was joined or a mission was pushed...
 bool CvUnitAI::AI_group(UnitAITypes eUnitAI, int iMaxGroup, int iMaxOwnUnitAI, int iMinUnitAI, bool bIgnoreFaster, bool bIgnoreOwnUnitType, bool bStackOfDoom, int iMaxPath, bool bAllowRegrouping)
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_group", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	CvUnit* pLoopUnit;
@@ -10516,6 +10527,7 @@ bool CvUnitAI::AI_load(UnitAITypes eUnitAI, MissionAITypes eMissionAI, UnitAITyp
 // Returns true if a mission was pushed...
 bool CvUnitAI::AI_guardCityBestDefender()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_guardCityBestDefender", GET_PLAYER(getOwnerINLINE()));
 	CvCity* pCity;
 	CvPlot* pPlot;
 
@@ -11548,6 +11560,7 @@ bool CvUnitAI::AI_protect(int iOddsThreshold)
 // Returns true if a mission was pushed...
 bool CvUnitAI::AI_bravePatrol()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_bravePatrol", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 	FAssert(canMove());
 
@@ -13321,6 +13334,7 @@ bool CvUnitAI::AI_targetCity(int iFlags)
 
 bool CvUnitAI::AI_targetCityNative(int iFlags)
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_targetCityNative", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 
@@ -13460,6 +13474,7 @@ bool CvUnitAI::AI_targetCityNative(int iFlags)
 // Returns target city
 CvCity* CvUnitAI::AI_nativePickRaidTargetCity(int iFlags, int iMaxPathTurns)
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_nativePickRaidTargetCity", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	CvCity* pTargetCity;
@@ -13587,6 +13602,7 @@ CvCity* CvUnitAI::AI_nativePickRaidTargetCity(int iFlags, int iMaxPathTurns)
 // Returns true if a mission was pushed...
 bool CvUnitAI::AI_nativeGoToRaidTargetCity(int iFlags, int iMaxPathTurns, CvCity* pTargetCity)
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_nativeGoToRaidTargetCity", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 
 	CvPlot* pAdjacentPlot;
@@ -14432,6 +14448,7 @@ bool CvUnitAI::AI_smartAttack(int iRange, int iLowOddsThreshold, int iHighOddsTh
 // Returns true if a mission was pushed...
 bool CvUnitAI::AI_leaveAttack(int iRange, int iOddsThreshold, int iStrengthThreshold)
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_leaveAttack", GET_PLAYER(getOwnerINLINE()));
 	CvPlot* pLoopPlot;
 	CvPlot* pBestPlot;
 	CvCity* pCity;
@@ -15443,6 +15460,7 @@ bool CvUnitAI::AI_foundRange(int iRange, bool bFollow)
 }
 bool CvUnitAI::AI_joinCityBrave()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_joinCityBrave", GET_PLAYER(getOwnerINLINE()));
 	CvCity* pCity = plot()->getPlotCity();
 	if (pCity == NULL || pCity->getOwnerINLINE() != getOwnerINLINE())
 	{
@@ -18825,6 +18843,7 @@ bool CvUnitAI::AI_moveIntoCity(int iRange)
 // R&R, ray, Natives raiding party - START
 bool CvUnitAI::AI_nativeRaidTreasureUnit()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_nativeRaidTreasureUnit", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 	FAssert(canMove());
 
@@ -18934,6 +18953,7 @@ bool CvUnitAI::AI_nativeRaidTreasureUnit()
 // R&R, ray, Monasteries and Forts - START
 bool CvUnitAI::AI_nativeRaidFort()
 {
+	MOD_PROFILE_PLAYER("CvUnitAI::AI_nativeRaidFort", GET_PLAYER(getOwnerINLINE()));
 	PROFILE_FUNC();
 	FAssert(canMove());
 

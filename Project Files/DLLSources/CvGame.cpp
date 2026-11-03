@@ -1241,14 +1241,23 @@ void CvGame::update()
 		// OOS: the shared pathfinder keeps its last search tree between calls. Screen code runs
 		// between game updates on one machine only, so start every update with an empty tree.
 		// Then no search result can depend on anything that happened outside synced game code.
-		CvSelectionGroup::path_finder.Reset();
+		{
+			MOD_PROFILE("CvGame::update pathfinder reset");
+			CvSelectionGroup::path_finder.Reset();
+		}
 
-		sendPlayerOptions();
+		{
+			MOD_PROFILE("CvGame::update sendPlayerOptions");
+			sendPlayerOptions();
+		}
 
-		// sample generic event
-		CyArgsList pyArgs;
-		pyArgs.add(getTurnSlice());
-		gDLL->getEventReporterIFace()->genericEvent("gameUpdate", pyArgs.makeFunctionArgs());
+		{
+			MOD_PROFILE("CvGame::update Python gameUpdate event");
+			// sample generic event
+			CyArgsList pyArgs;
+			pyArgs.add(getTurnSlice());
+			gDLL->getEventReporterIFace()->genericEvent("gameUpdate", pyArgs.makeFunctionArgs());
+		}
 
 		if (getTurnSlice() == 0)
 		{
@@ -1263,21 +1272,42 @@ void CvGame::update()
 			}
 		}
 
-		updateScore();
+		{
+			MOD_PROFILE("CvGame::update updateScore");
+			updateScore();
+		}
 
-		updateWar();
+		{
+			MOD_PROFILE("CvGame::update updateWar");
+			updateWar();
+		}
 
 		updateMoves();
 
-		updateTimers();
+		{
+			MOD_PROFILE("CvGame::update updateTimers");
+			updateTimers();
+		}
 
-		updateTurnTimer();
+		{
+			MOD_PROFILE("CvGame::update updateTurnTimer");
+			updateTurnTimer();
+		}
 
-		AI_updateAssignWork();
+		{
+			MOD_PROFILE("CvGame::update AI_updateAssignWork");
+			AI_updateAssignWork();
+		}
 
-		testAlive();
+		{
+			MOD_PROFILE("CvGame::update testAlive");
+			testAlive();
+		}
 
-		testNetworkOOS();
+		{
+			MOD_PROFILE("CvGame::update testNetworkOOS");
+			testNetworkOOS();
+		}
 
 		if ((getAIAutoPlay() == 0) && !(gDLL->GetAutorun()) && GAMESTATE_EXTENDED != getGameState())
 		{
@@ -5268,13 +5298,25 @@ void CvGame::doTurn()
 	int iI;
 
 	// END OF TURN
-	gDLL->getEventReporterIFace()->beginGameTurn( getGameTurn() );
+	{
+		MOD_PROFILE("CvGame::doTurn Python beginGameTurn");
+		gDLL->getEventReporterIFace()->beginGameTurn( getGameTurn() );
+	}
 
-	doUpdateCacheOnTurn();
+	{
+		MOD_PROFILE("CvGame::doTurn doUpdateCacheOnTurn");
+		doUpdateCacheOnTurn();
+	}
 
-	updateScore();
+	{
+		MOD_PROFILE("CvGame::doTurn updateScore");
+		updateScore();
+	}
 
-	doDeals();
+	{
+		MOD_PROFILE("CvGame::doTurn doDeals");
+		doDeals();
+	}
 
 	// TAC - AI More Immigrants - koma13 - START
 	if (GC.getGameINLINE().getGameTurn() > 1)
@@ -5315,10 +5357,13 @@ void CvGame::doTurn()
 
 	GC.getMap().doTurn();
 
-	// < JAnimals Mod Start >
-	createAnimalsLand();
-	createAnimalsSea();
-	// < JAnimals Mod End >
+	{
+		MOD_PROFILE("CvGame::doTurn createAnimals");
+		// < JAnimals Mod Start >
+		createAnimalsLand();
+		createAnimalsSea();
+		// < JAnimals Mod End >
+	}
 	gDLL->getInterfaceIFace()->setEndTurnMessage(false);
 	gDLL->getInterfaceIFace()->setHasMovedUnit(false);
 
@@ -5332,11 +5377,15 @@ void CvGame::doTurn()
 		}
 	}
 
-	gDLL->getEventReporterIFace()->endGameTurn(getGameTurn());
+	{
+		MOD_PROFILE("CvGame::doTurn Python endGameTurn");
+		gDLL->getEventReporterIFace()->endGameTurn(getGameTurn());
+	}
 
 	incrementGameTurn();
 	incrementElapsedGameTurns();
 
+	MOD_PROFILE_SECTION_BEGIN(kProfileTurnActive, "CvGame::doTurn setTurnActive")
 	if (isMPOption(MPOPTION_SIMULTANEOUS_TURNS))
 	{
 		std::vector<int> aiShuffle(MAX_PLAYERS);
@@ -5396,10 +5445,18 @@ void CvGame::doTurn()
 		}
 	}
 
-	testVictory();
+	MOD_PROFILE_SECTION_END(kProfileTurnActive)
 
-	gDLL->getEngineIFace()->SetDirty(GlobePartialTexture_DIRTY_BIT, true);
-	gDLL->getEngineIFace()->DoTurn();
+	{
+		MOD_PROFILE("CvGame::doTurn testVictory");
+		testVictory();
+	}
+
+	{
+		MOD_PROFILE("CvGame::doTurn engine DoTurn");
+		gDLL->getEngineIFace()->SetDirty(GlobePartialTexture_DIRTY_BIT, true);
+		gDLL->getEngineIFace()->DoTurn();
+	}
 
 	{
 		MOD_PROFILE("CvGame::doTurn AutoSave");

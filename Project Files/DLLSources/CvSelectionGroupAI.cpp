@@ -189,7 +189,6 @@ void CvSelectionGroupAI::AI_separateEmptyTransports()
 // Returns true if the group has become busy...
 bool CvSelectionGroupAI::AI_update()
 {
-	MOD_PROFILE_PLAYER("CvSelectionGroupAI::AI_update", GET_PLAYER(getOwnerINLINE()));
 	CLLNode<IDInfo>* pEntityNode;
 	CvUnit* pLoopUnit;
 	bool bDead;
@@ -208,6 +207,10 @@ bool CvSelectionGroupAI::AI_update()
 	{
 		return false;
 	}
+
+	// Measured after the early returns: human players call this for every group on every
+	// update, and timing millions of no-op calls only measures the profiler itself.
+	MOD_PROFILE_PLAYER("CvSelectionGroupAI::AI_update", GET_PLAYER(getOwnerINLINE()));
 
 	if (isForceUpdate())
 	{
@@ -963,6 +966,8 @@ bool CvSelectionGroupAI::AI_tradeRoutes()
 
 	++getTradeRouteDiagnostics(*this).iDecisions; // OOS diagnostics
 
+	MOD_PROFILE_PLAYER_SECTION_BEGIN(kProfileCollect, "CvSelectionGroupAI::AI_tradeRoutes 1 collect routes", GET_PLAYER(getOwnerINLINE()))
+
 	const IDInfo kEurope(getOwnerINLINE(), CvTradeRoute::EUROPE_CITY_ID);
 
 	CvCity* pPlotCity = plot()->getPlotCity();
@@ -1110,6 +1115,9 @@ bool CvSelectionGroupAI::AI_tradeRoutes()
 		}
 	} // human or non-automate-full
 
+	MOD_PROFILE_SECTION_END(kProfileCollect)
+	MOD_PROFILE_PLAYER_SECTION_BEGIN(kProfileUnload, "CvSelectionGroupAI::AI_tradeRoutes 2 unload", GET_PLAYER(getOwnerINLINE()))
+
 	if ((pPlotCity != NULL) && hasCargo())
 	{
 		std::vector<CvUnit*> units;
@@ -1195,6 +1203,9 @@ bool CvSelectionGroupAI::AI_tradeRoutes()
 		}
 	}
 
+	MOD_PROFILE_SECTION_END(kProfileUnload)
+	MOD_PROFILE_PLAYER_SECTION_BEGIN(kProfileScoring, "CvSelectionGroupAI::AI_tradeRoutes 3 source scoring", GET_PLAYER(getOwnerINLINE()))
+
 	bool bNoRoute = true;
 
 	//We need to iterate over every source city, and see if there's anything which needs moving to the respective destination city.
@@ -1228,9 +1239,11 @@ bool CvSelectionGroupAI::AI_tradeRoutes()
 					continue;
 				}
 
+				MOD_PROFILE_PLAYER_SECTION_BEGIN(kProfilePair, "CvSelectionGroupAI::AI_tradeRoutes 3a source path pair", GET_PLAYER(getOwnerINLINE()))
 				int turnsToReachToSource = 0, turnsToReachFromSourceToDest = 0;
 				const bool bSourceOk = generatePath(pSourceCity->plot(), plot(), (bIgnoreDanger ? MOVE_IGNORE_DANGER : MOVE_NO_ENEMY_TERRITORY), true, &turnsToReachToSource);
 				const bool bDestOk = generatePath(pSourceCity->plot(), pDestinationCity->plot(), (bIgnoreDanger ? MOVE_IGNORE_DANGER : MOVE_NO_ENEMY_TERRITORY), true, &turnsToReachFromSourceToDest);
+				MOD_PROFILE_SECTION_END(kProfilePair)
 
 				// OOS diagnostics
 				mixTradeRouteChecksum(routes[i]->getID());
@@ -1296,8 +1309,12 @@ bool CvSelectionGroupAI::AI_tradeRoutes()
 
 	// We bail if there's not a single viable destination
 	// Transports with cargo should carry on because they might need to drop it off somewhere before they can start on normal traderoutes
+	MOD_PROFILE_SECTION_END(kProfileScoring)
+
 	if (bNoRoute && bNoCargo)
 		return false;
+
+	MOD_PROFILE_PLAYER_SECTION_BEGIN(kProfileDestination, "CvSelectionGroupAI::AI_tradeRoutes 4 pick destination", GET_PLAYER(getOwnerINLINE()))
 
 	// TAC - Trade Routes Advisor - koma13 - START
 	// R&R mod, vetiarvind, max yield import limit - start
@@ -1381,6 +1398,9 @@ bool CvSelectionGroupAI::AI_tradeRoutes()
 	// OOS diagnostics
 	getTradeRouteDiagnostics(*this).kLastDestination = kBestDestination;
 	getTradeRouteDiagnostics(*this).iLastValue = iBestDestinationValue;
+
+	MOD_PROFILE_SECTION_END(kProfileDestination)
+	MOD_PROFILE_PLAYER_SECTION_BEGIN(kProfileLoad, "CvSelectionGroupAI::AI_tradeRoutes 5 load and move", GET_PLAYER(getOwnerINLINE()))
 
 	if ((pPlotCity != NULL) && (kBestDestination.eOwner != NO_PLAYER))
 	{
