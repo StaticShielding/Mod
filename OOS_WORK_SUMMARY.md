@@ -1,9 +1,9 @@
 # WTP 4.2.1 Multiplayer OOS Stabilization — Work Summary
 
-**Project:** "We the People" 4.2.1 (Civ4 Colonization mod), branch `oos-troubleshooting`
+**Project:** "We the People" 4.2.1 (Civ4 Colonization mod), branch `main` (formerly `oos-troubleshooting`)
 **Campaign setup:** 2 human players, same team, both Sweden under one shared king, simultaneous turns
-**Current build:** commit `de482b3` (2026-08-11), Assert DLL deployed to the mod folder
-**Testing status: no OOS desync has occurred since the fixes landed** (last observed desyncs 2026-07-04/05, root-caused and fixed in `3acf322`; the campaign has been played through July and August 2026 without a single desync since).
+**Current build:** release `4.2.1-oos-2` (November 2026), FinalRelease DLL. Previous release `4.2.1-oos-1` = commit `de482b3` (2026-08-11), Assert DLL
+**Testing status: no OOS desync has occurred since the fixes landed** (last observed desyncs 2026-07-04/05, root-caused and fixed in `3acf322`; the campaign has been played through July and August 2026 without a single desync since; the October/November pathfinder fixes closed the last OOS risk found with the profiling build, and the `4.2.1-oos-2` code was play-tested in November 2026).
 
 This document is the full picture of what was requested and what is in the current build that makes multiplayer drastically safer against out-of-sync errors. Intermediate iterations that were later replaced are not covered — only what ships today.
 
@@ -20,6 +20,8 @@ The work ran in five phases, all under the same standing constraints:
 3. **A new feature:** per-city automation of domestic-market imports/exports (demand-driven maintain levels and import caps), explicitly required to be OOS-safe and savegame-compatible.
 4. **A simpler community-inspired redesign of that feature** (Auto Market / Auto Construction checkboxes + two factors), implemented as a clean second attempt.
 5. **Live city KPIs:** Happiness/Law/Crime displays had gone stale mid-turn (a side effect of an OOS fix); restore always-correct live values without reintroducing the OOS risk and without changing intended gameplay.
+6. **Performance (October/November 2026):** measure where the between-turn wait goes in our 20-player game (profiling builds), then remove the biggest costs without changing AI decisions. A desync seen with the first profiling build led to the shared-pathfinder fixes (§2.5).
+7. **Expert queue for schools:** a player-wide list of experts to train, so graduates become the experts the colonies actually need (§5.3).
 
 **Standing constraints (repeated by the user throughout):**
 - No OOS, ever — every change must be deterministic and lockstep-safe.
@@ -68,6 +70,18 @@ In the current build:
 ### 2.4 Nondeterministic AI ordering
 
 AI group/unit selection loops had value ties broken by iteration order, which is not guaranteed identical across machines. `95c97c5` added deterministic tie-breaks to AI unit ordering, and fixed sail-to command fallthroughs (also independently fixed upstream, verified equivalent).
+
+### 2.5 The shared pathfinder reusing stale searches (`1a3d1b1`, `c4880ef`)
+
+A desync in October 2026 (only one player's transports differed; RNG and populations identical) pointed at `CvSelectionGroup::path_finder`, the pathfinder shared by all AI groups. It identified the group it had last searched for by its **heap address** and reused the old search tree when start plot and moves matched. A new group that received a freed group's address on one machine only got a stale tree there, because heap layout differs between machines.
+
+- The pathfinder now identifies a group by owner + group ID, resets after a map resize and never touches a freed node map.
+- The shared finder is reset at the start of every `CvGame::update` and when a game is loaded, so screen code running between updates cannot matter.
+- Plot recommendations for the selected unit and the production popup no longer use the shared finder or create the temporary pathing unit on one machine only (`AI_bestCityBuild`/`AI_bestUnit` with `bAsync`; `eShipUnit` is no longer a process-wide static).
+- The desync log gets a per-group trade-route decision count/checksum, so a future transport desync can be pinned down.
+- `c4880ef` fixed a startup crash the first version introduced: `Colonization.exe` allocates `CvSelectionGroupAI` itself, so the class must keep its exact size (now pinned by `BOOST_STATIC_ASSERT`).
+
+Also fixed (`a549fb8`): the Teacher List affordability check used the *active* player's gold instead of the city owner's, so the two machines could pick different graduates.
 
 ---
 
@@ -121,6 +135,25 @@ Removing the render-context cache writes (§2.1) had left the Happiness/Law/Crim
 
 An independent review audited the entire call graph reachable from the live computation and confirmed it is write-free, that no synced path calls any live variant, and that the refactored turn math is byte-identical.
 
+### 5.3 Expert queue for schools (`a549fb8` + UI rounds `882bd7f`, `235d22e`, `25e8c75`)
+
+One player-wide, ordered list of experts to train. Entries are an expert for a specific job in a colony (right-click a citizen, building slot or field in the colony screen), an expert without a job for a colony (soldiers, pioneers, scouts, ...), or one for no colony. When a student graduates, it becomes the first entry its school can teach, before the Teacher List; the graduate gets a go-to order to the target colony and the player assigns it there. An empty queue is stock behaviour.
+
+- Per-school settings: minimum teach level and maximum travel time on foot (a stateless plot search with the game's movement costs; -1 = unlimited, including overseas).
+- Education popup: reasons why queued experts were skipped, "Select from the expert queue..." (ignores the school's limits) and "Wait one turn".
+- Expert Queue screen (button in the colony screen, opens over it): reorder with the arrow keys, Delete removes, expected student and tuition per entry, school count with hover list.
+
+OOS design: the queue and the school settings change only through `PLAYER_ACTION_EXPERT_*` network actions; graduation reads them in synced code and computes travel times fresh. The UI uses its own per-turn cache that synced code never reads. Nothing is stored on the unit. **Savegame format change:** new player and city tags (appended, old saves load with an empty queue).
+
+### 5.4 Performance (`1a3d1b1`; measuring points `3aede7c`, `0f91d38`)
+
+Profiling builds (`MOD_PROFILE` timers, compiled in only for the `Profile` target) showed where the between-turn time goes. Changes that keep the AI's decisions:
+
+- The pathfinder processes child nodes serially instead of starting a TBB `parallel_for` per expanded node.
+- `AI_tradeRoutes` skips path searches for yields not on board and for routes with nothing to load, while keeping the "no reachable route" semantics.
+
+Measured over 5 turns in the campaign (both machines, identical call counts): `generatePath` 33.8 s -> 12.5 s, unit moves 45.0 s -> 24.6 s, worst single `CvGame::update` 9.9 s -> 6.1 s, human trade-route evaluation 170 -> 10 ms per call. Caveat: the pathfinder's step cost depends on search history, so in rare cases a different one of two near-equal paths is chosen: deterministically on all machines, but not bit-identical to the old build.
+
 ---
 
 ## 6. The OOS design rules now governing this codebase
@@ -148,16 +181,24 @@ These emerged from the investigation and are enforced across everything in the c
 | July 2026 | `055cb28` | Played through the month: **no OOS** (native-desync fixes confirmed) |
 | 2026-08-01/02 | `b4daa44`→`214194a` | "We didnt have any more OOS errors"; tax fix + migration verified via `TaxMigration.log` |
 | 2026-08-05 | `980615c`/`884f668` | Auto-trade feature tested in MP, working (one popup layout fix); no OOS |
-| 2026-08-11 | `de482b3` | Live KPI build delivered; no OOS reported since |
+| 2026-08-11 | `de482b3` | Live KPI build delivered (released as `4.2.1-oos-1`); no OOS reported since |
+| 2026-10-24 | `3aede7c` (Profile) | One transport desync; root-caused to the shared pathfinder, fixed in `1a3d1b1` |
+| 2026-10/11 | `882bd7f` -> `25e8c75` | Expert queue UI rounds tested in MP, feedback folded in |
+| 2026-11-03 | `25e8c75` (Profile) | Profiling session: performance gains measured (§5.4), call counts identical on both machines |
+| November 2026 | `0f91d38` (Profile) | Play-tested, performed well; same code released as `4.2.1-oos-2` (FinalRelease build, profiler compiled out) |
 
 ## 8. Deployment
 
-The build is an **Assert-configuration DLL** (asserts stay active on purpose — any future anomaly surfaces immediately instead of festering into a desync). Files that must be copied to the mod folder **on both machines, always together**:
+Release `4.2.1-oos-2` is a **FinalRelease** DLL (full optimisation, no asserts). The play-tested Profile builds used the same compiler settings plus timing code; asserts were only diagnostics (none has a side effect), so dropping them changes no gameplay. All machines must still run the identical DLL. Files that must be copied to the mod folder **on all machines, always together** (the release zip contains exactly these, plus `BUILDINFO.txt` with their MD5s):
 
 - `Assets\CvGameCoreDLL.dll`
+- `Assets\Python\EntryPoints\CvScreensInterface.py`
 - `Assets\Python\Screens\CvMainInterface.py`
 - `Assets\Python\Screens\CvDomesticAdvisor.py`
+- `Assets\Python\Screens\CvExpertQueueScreen.py`
+- `Assets\Python\Screens\CvScreenEnums.py`
 - `Assets\Python\Screens\Domestic Advisor\HappinessAdvisor.py`
+- `Assets\XML\GlobalTypes.xml`
 - `Assets\XML\Text\ButtonPopup_utf8.xml`
 
-(The Python files call functions that only exist in the new DLL — mixing old and new components crashes the UI.) `tbb.dll` and `tbbmalloc.dll` must sit beside the real `Colonization.exe`. Saves written by `214194a` or later contain the tax-migration tag and cannot be opened by older DLLs.
+(The Python files call functions that only exist in the new DLL; mixing old and new components crashes the UI.) `tbb.dll` and `tbbmalloc.dll` must sit beside the real `Colonization.exe`. Saves written by `214194a` or later contain the tax-migration tag and cannot be opened by older DLLs; saves written by `a549fb8` or later (`4.2.1-oos-2`) contain the expert queue tags and cannot be opened by the `4.2.1-oos-1` DLL.
