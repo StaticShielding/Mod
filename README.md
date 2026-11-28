@@ -14,7 +14,7 @@ Status: no OOS in any session since the fixes landed (multi-month MP campaign, s
 
 You don't need to build anything: the **[Releases page](../../releases)** has a ready-to-copy zip with every changed file. (The DLL itself is not committed to the repo — `.gitignore` excludes DLLs, as in the original.)
 
-<!-- DLL-MD5 -->DLL MD5: see the release notes and `BUILDINFO.txt` in the zip.
+DLL MD5 (release `4.2.1-oos-2`, FinalRelease): `3F82363D9A94101415BCA46056819B68` (5,238,784 bytes). `BUILDINFO.txt` in the zip lists the MD5 of every file.
 
 ## Files changed from the original 4.2.1 mod
 
